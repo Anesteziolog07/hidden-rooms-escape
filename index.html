@@ -161,26 +161,14 @@ h1 span{letter-spacing:.052em;padding-left:.052em}
 .ending{width:100%;border-radius:8px}
 details{border-top:1px solid var(--line);margin-top:14px;text-align:left}
 summary{padding:14px 0 6px;cursor:pointer;font-weight:700;color:var(--gold)}
-.dials,.signal{display:flex;align-items:center;justify-content:center;gap:10px;margin:18px 0}
+.dials{display:flex;align-items:center;justify-content:center;gap:10px;margin:18px 0}
 .wheel{display:flex;flex-direction:column;flex:1;max-width:72px;gap:4px}
 .wheel button{font-size:23px;border:1px solid #ac8459;border-radius:7px;min-height:44px;background:linear-gradient(#2f4241,#152323)}
 .wheel .num{touch-action:none;cursor:ns-resize;font:600 43px/1 Manrope;min-height:68px;color:#442815;background:linear-gradient(#9b7242,#f4d296 40%,#efd2a5 60%,#966c3e);box-shadow:0 3px 4px #0005}
 
-.mosaic,.wires{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:3px;aspect-ratio:1;width:min(100%,36vh,340px);margin:18px auto;border:6px solid #906339;outline:1px solid #edc58b;background:#130f09;box-shadow:0 6px 21px #03060763}
+.mosaic{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:3px;aspect-ratio:1;width:min(100%,36vh,340px);margin:18px auto;border:6px solid #906339;outline:1px solid #edc58b;background:#130f09;box-shadow:0 6px 21px #03060763}
 .tile{border:0;background-size:300% 300%;border-radius:1px;box-shadow:inset 0 0 4px #0008}
-.circuit{position:relative;width:min(90%,36vh,302px);margin:auto}
-.wires{width:100%;border-color:#3e5350}
-.circuit:before,.circuit:after{content:'';position:absolute;top:15.5%;left:-14px;width:15px;height:11px;background:#abffc4;border-radius:4px 0 0 4px;box-shadow:0 0 8px #70f8ab}
-.circuit:after{inset:auto -14px 15.5% auto;transform:rotate(180deg);background:#c29755;box-shadow:none}
-.wire{background:linear-gradient(145deg,#435958,#162826);color:#bf965c;border-radius:6px;min-height:0;min-width:0}
-.wire svg{width:100%;height:100%;stroke-width:7;stroke-linecap:butt}
-.wire circle{fill:#523825;stroke-width:3}
-.wired{color:#82ecae}
-.wired svg{filter:drop-shadow(0 1px 5px #84ffb566)}
 
-.signal .lamp{width:45px;height:45px;border:5px ridge #bd8f55;border-radius:50%;background:#102827}
-.signal .lamp.on{background:#b4ffdb;box-shadow:0 0 42px #71efcd}
-#panel .morse{font-size:19px;color:#faddaa}
 @media(min-aspect-ratio:2/1){
   .art{object-fit:fill}
   #front{top:46%}
@@ -243,7 +231,7 @@ summary{padding:14px 0 6px;cursor:pointer;font-weight:700;color:var(--gold)}
   #panel h2{font-size:27px;margin-bottom:8px}
   #panel>small{margin-bottom:5px}
   #panel p{margin:8px 0;font-size:13px}
-  .mosaic,.circuit{width:54vh}
+  .mosaic{width:54vh}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 #pins button:before{content:'';position:absolute;top:50%;left:50%;height:1px;background:#ffe4a8cc;transform-origin:0 50%;transform:rotate(var(--dir));width:var(--stem);pointer-events:none}
@@ -293,12 +281,20 @@ summary{padding:14px 0 6px;cursor:pointer;font-weight:700;color:var(--gold)}
 @keyframes acquire{0%{scale:1.24;background:#d39751;filter:brightness(1.6)}100%{scale:1}}
 @keyframes openView{from{opacity:.42}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){#play.scenery #outlook,.slot.acquired{animation:none}}
+
+#inventory .slot{touch-action:none}
+#inventory.scrollable .slot{touch-action:pan-x}
+.slot.carrying{opacity:.42}
+.carried{pointer-events:none;position:fixed;left:0;top:0;width:66px;height:66px;display:grid;place-items:center;z-index:8;filter:drop-shadow(0 6px 5px #000b);will-change:transform}
+.carried svg{width:100%;height:100%;stroke-width:3px}
+
+@media(max-width:350px){#play:not(.detail) #inventory .slot:disabled:nth-child(4){display:none}}
 </style>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Hidden Rooms">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="robots" content="noindex,nofollow">
-<meta name="game-build" content="68e4184f">
+<meta name="game-build" content="7dec1765">
 <link rel="manifest" href="./manifest.webmanifest">
 
 </head>
@@ -594,7 +590,7 @@ function soundEngine() {
       return buffer
     })
     rainGain=ctx.createGain();rainGain.gain.value=0;rainGain.connect(bus)
-    rainGain.gain.setTargetAtTime(nearGlass?.92:.088,ctx.currentTime,.32)
+    rainGain.gain.setTargetAtTime(nearGlass?.92:.044,ctx.currentTime,.32)
     for(const buffer of spray){
       const src=ctx.createBufferSource()
       src.buffer=buffer;src.loop=true
@@ -610,7 +606,7 @@ function soundEngine() {
     soft=ctx.createGain()
     soft.gain.value=0
     soft.connect(bus)
-    soft.gain.setTargetAtTime(nearGlass?1:.45,ctx.currentTime,.45)
+    soft.gain.setTargetAtTime(nearGlass?1:sea?.135:.26,ctx.currentTime,.45)
     // Набегающий прибой или мягкий ветер в хвое. Разная длина волн убирает повтор.
     for(const [f,q,volume,period] of (sea?[[115,.7,.42,7],[530,.8,.18,7.3],[3400,.65,.056,6.65]]:[[230,.85,.16,10],[780,1.3,.085,6.1],[4300,1.4,.022,4.7]])) {
       const {src,env,filter}=source(f,q), osc=ctx.createOscillator(), mod=ctx.createGain()
@@ -637,7 +633,8 @@ function soundEngine() {
       env.gain.exponentialRampToValueAtTime(v,at+attack)
       env.gain.exponentialRampToValueAtTime(.00001,at+d)
       env.connect(bus)
-      src.start(at)
+      if(src.buffer)src.start(at,Math.random()*3)
+      else src.start(at)
       src.stop(at+d+.01)
       volatile.push(src)
       src.onended=()=>{const i=volatile.indexOf(src); if(i>=0)volatile.splice(i,1)}
@@ -658,11 +655,49 @@ function soundEngine() {
       hiss(dt,3900,.16,.08)
       for (let f of [1720,2633,4590]) knock(dt,f,.029,.31,.996)
     }
-    const slide=()=>{hiss(0,540,.36,.78,.13);hiss(.09,150,.52,.57,.07);knock(.41,122,.24,.18)}
+    // Дерево и металл дают два разных события — движение и упор.
+    function slide(at=0,closing=false){
+      hiss(at,423,.27,.54,.093,1.3);hiss(at+.073,170,.39,.45,.11)
+      hiss(at+.155,660,.122,.29,.075,2.1)
+      const stop=at+.368
+      knock(stop,closing?98:138,closing?.31:.2,.24,.68)
+      hiss(stop,844,.19,.12);knock(stop+.034,213,.062,.147,.85)
+    }
+    function collect(){
+      knock(0,154,.159,.229,.59)
+      hiss(.005,600,.18,.26,.026);hiss(.068,1880,.094,.291,.052)
+      hiss(.155,913,.093,.239,.04);hiss(.207,2775,.076,.209,.029)
+    }
+    function screw(){
+      hiss(0,3620,.133,.079);knock(0,1361,.046,.078,.95)
+      hiss(.018,1465,.155,.258,.066,2.7);hiss(.087,871,.126,.203,.044,3.8)
+      knock(.192,364,.144,.139);hiss(.193,2800,.179,.093)
+    }
+    function contact(){
+      hiss(0,2510,.167,.056);knock(.003,455,.122,.071,.82)
+      hiss(.08,1287,.097,.113,.021);knock(.126,244,.164,.1)
+    }
     switch(kind) {
       case 'tap': click(0);break
       case 'switch':click(0);hiss(.036,1440,.29,.12);knock(.039,252,.21,.08);break
-      case 'take':clink(0);clink(.058);break
+      case 'take':collect();knock(.024,768,.036,.083);break
+      case 'crystal':collect();clink(.025);break
+      case 'assemble':hiss(0,1580,.103,.25,.053);clink(.097);knock(.128,328,.135,.16);click(.152);break
+      case 'screw':screw();break
+      case 'release':
+        screw();knock(.235,145,.23,.198);hiss(.237,1180,.177,.192)
+        hiss(.291,627,.153,.477,.121,9);hiss(.357,449,.174,.391,.091,12)
+        knock(.63,168,.223,.32);clink(.639);break
+      case 'contact':contact();break
+      case 'relay':
+        contact();hiss(.19,1607,.22,.141);knock(.19,110,.271,.213);knock(.242,219,.154,.152)
+        hiss(.25,89,.139,.645,.056,3);break
+      case 'slide':hiss(0,411,.228,.492,.059,1.3);hiss(.021,172,.31,.397,.088);break
+      case 'settle':knock(.063,99,.103,.17);hiss(0,628,.104,.21,.03);break
+      case 'stopDrawer':knock(.065,124,.225,.213);hiss(.055,752,.172,.158);break
+      case 'drawerOpen':slide();break
+      case 'drawerClose':slide(0,true);break
+      case 'deskLock':clink(0);click(.085);knock(.114,195,.246,.136);slide(.183);break
       case 'dial':click(0);knock(.021,210,.17,.074);break
       case 'lock':clink(0);hiss(.1,1300,.3,.28,.05);knock(.19,170,.28,.19);click(.23);break
       case 'wrong':knock(0,135,.23,.12);knock(.105,120,.2,.16);break
@@ -684,6 +719,9 @@ function soundEngine() {
       case 'door':slide();knock(.08,86,.23,.85);hiss(.14,390,.18,1,.12,16);hiss(.52,240,.3,.85,.11,9);break
       case 'dot':click(0);hiss(0,1490,.158,.15,.033,4);break
       case 'dash':click(0);hiss(0,1490,.154,.454,.186,4);break
+      case 'tune':
+        hiss(0,1610,.253,.205,.012,1.9);hiss(.019,3380,.161,.143,.024)
+        hiss(.057,2670,.114,.117,.018,2.2);knock(.044,437,.121,.092,.89);break
       case 'radio':hiss(0,2300,.17,.33,.06);hiss(.32,1800,.13,.64,.04);click(.54);break
       case 'glass':clink(0);knock(.02,941,.045,.58,.998);break
       case 'focus':hiss(0,520,.11,.44,.063);break
@@ -703,8 +741,8 @@ function soundEngine() {
     window(open){
       nearGlass=open
       if(!enabled)return
-      soft?.gain.setTargetAtTime(open?1:.45,ctx.currentTime,.23)
-      rainGain?.gain.setTargetAtTime(open?.92:.088,ctx.currentTime,.29)
+      soft?.gain.setTargetAtTime(open?1:room===1?.135:.26,ctx.currentTime,.23)
+      rainGain?.gain.setTargetAtTime(open?.92:.044,ctx.currentTime,.29)
     },
     visibility(){if(enabled){if(document.hidden)ctx.suspend();else ctx.resume()}},
     play
@@ -1224,6 +1262,9 @@ function seating(p,chair=false){
     piece.rotation.z=PI/4
   }
   if(!chair) {
+    const filter=animate(portable(g,'cobalt'),'reward:sofaPillow:cobalt')
+    filter.position.set(.804,.709,.073)
+    filter.rotation.x=-.96
     cushion(g,-.88,.89,.02,.571,fabric('#315d53'),-1)
     cushion(g,-.53,.81,.212,.43,fabric('#dfab45'),1)
   }else {
@@ -1272,12 +1313,24 @@ function keyPart(p,id){
 function portable(p,id) {
   let g=group(p)
   if(['crank','small','lockerKey','exit','key'].includes(id))keyPart(g,id)
-  if(['glass','lens'].includes(id)) {
+  if(['glass','lens','rim','cobalt'].includes(id)) {
     const r=.148
-    ring(g,0,0,0,r,.017,gold)
-    ring(g,0,0,0,r-.02,.006,brass)
-    orb(g,0,0,0,r,r,.037,makeMat(id==='glass'?'#146cdb':'#85edfe',.12,.15,null,{transparent:true,opacity:.72}))
-    if(id==='glass'){cylinder(g,0,-.246,0,.025,.211,walnut);cylinder(g,0,-.345,0,.03,.025,gold)}
+    if(id!=='cobalt'){
+      ring(g,0,0,0,r,.017,gold)
+      ring(g,0,0,0,r-.02,.006,brass)
+    }
+    if(id!=='rim'){
+      const marine=id==='lens'
+      orb(g,0,0,0,.134,.134,.026,cached('glassMat'+marine,()=>makeMat(marine?'#85edfe':'#1668ed',.12,.15,null,{transparent:true,opacity:.84,emissive:marine?'#103f4b':'#073fb4'})))
+      ring(g,0,0,0,.132,.007,marine?tin:flat('#78cfff'))
+      cord(g,[[-.105,.007,.018],[-.086,.065,.018],[-.052,.092,.018]],.005,flat('#d0f7ff'))
+    }
+    if(id==='glass'||id==='rim'){
+      cylinder(g,0,-.246,0,.031,.211,walnut)
+      for(const y of [-.175,-.192,-.335,-.348])cylinder(g,0,y,0,.036,.012,gold)
+      box(g,0,-.262,.031,.041,.041,.01,cream,.003).rotation.z=PI/4
+      box(g,0,-.262,.037,.023,.023,.008,'#aa4b29').rotation.z=PI/4
+    }
   }
   if(id==='gear'){
     ring(g,0,0,0,.14,.028,brass);ring(g,0,0,0,.045,.02,gold)
@@ -1433,10 +1486,10 @@ function desk(p) {
     box(a,0,-.076,0,1.452,.008,.48,fabric('#254539'))
     if(i===2){
       times(4,j=>{box(a,(j-1.5)*.123,0,.339,.11,.14,.037,brass,.01);box(a,(j-1.5)*.123,0,.358,.072,.085,.011,black)})
-      for(const [id,x] of [['crank',-.28],['glass',.28]]) {
+      for(const [id,x] of [['crank',-.28],['rim',.28]]) {
         const item=animate(portable(a,id),'reward:openDesk:'+id)
-        item.position.set(x,-.014,id==='glass'?-.094:0);item.rotation.x=-PI/2
-        if(id==='glass')item.rotation.z=.654
+        item.position.set(x,-.014,id==='rim'?-.094:0);item.rotation.x=-PI/2
+        if(id==='rim')item.rotation.z=.654
       }
     }
   })
@@ -1582,34 +1635,106 @@ function boat(p) {
 function radio(p) {
   const g=interactive(group(p),'radio')
   box(g,0,.313,0,1.115,.629,.505,iron,.043)
-  box(g,0,.325,.247,1.025,.524,.043,'#4e625f',.018)
+  box(g,0,.325,.247,1.025,.559,.043,aged('#577774',.43,.25),.018)
   for(const k of [-1,1]) {
     cord(g,[[k*.461,.11,.26],[k*.461,.15,.354],[k*.461,.506,.354],[k*.461,.54,.26]],.019,tin)
-    disk(g,k*.302,.191,.326,.095,.105,black)
-    disk(g,k*.302,.191,.381,.066,.012,tin)
+    times(2,i=>disk(g,k*.479,.079+.493*i,.269,.012,.009,brass,12))
   }
-  box(g,-.193,.431,.28,.414,.161,.044,'#14231e',.016)
-  animate(sign(g,-.193,.431,.305,.366,.133,'— — —','#281e15','#ffb954',.75),'radioRead')
-  times(7,i=>box(g,.259,.349+i*.026,.278,.27,.016,.034,black,.006))
-  times(5,i=>box(g,(i-2)*.061,.193,.292,.039,.096,.065,i===4?'#d85c34':cream,.006))
+  times(10,i=>box(g,0,.628,.022*i-.092,.445,.012,.012,black,.004))
+  box(g,0,.517,.277,.817,.108,.028,bronze,.01)
+  sign(g,0,.517,.293,.795,.087,'•   ─────   МЫС ВЕТРОВ   ─────   •','#112525','#baab80',.48)
+  animate(sign(g,0,.517,.295,.795,.087,waveCode,'#071d20','#8dffda',.76),'?signal')
+  times(3,i=>{
+    const x=(i-1)*tunerSpacing
+    const unit=part(group(g,x,0,0),'tune'+i)
+    box(unit,0,.387,.278,.189,.132,.029,black,.012)
+    const value=animate(sign(unit,0,.387,.295,.17,.117,'—','#221c14','#8d774e',.86),'radioRead')
+    value.userData.index=i
+    const y=.192
+    disk(unit,0,y,.27,.112,.024,iron)
+    times(10,j=>{
+      const a=group(unit,0,y,.29)
+      a.rotation.z=-TAU*j/10
+      box(a,0,.104,0,j?.006:.012,.024,.004,j?cream:gold)
+    })
+    const knob=animate(part(group(unit,0,y,.312),'tune'+i),'tuner')
+    knob.userData.index=i
+    disk(knob,0,0,0,.088,.08,'#192427',32)
+    ring(knob,0,0,.041,.078,.007,brass)
+    disk(knob,0,0,.04,.07,.009,iron)
+    disk(knob,0,0,.048,.045,.009,black)
+    box(knob,0,.058,.052,.014,.042,.008,lit,.003)
+    batch(unit)
+  })
+  sign(g,-.375,.385,.276,.067,.048,'кГц',null,cream,.67)
+  disk(g,.374,.387,.276,.034,.022,brass)
+  animate(disk(g,.374,.387,.292,.025,.012,black),'receiver')
   line(g,[.434,.59,-.116],[.59,1.113,-.116],.013,tin,.006)
-  disk(g,.077,.433,.284,.025,.023,brass)
-  animate(disk(g,.077,.433,.297,.018,.012,live),'?power')
   return g
 }
 function panelBox(p) {
   const g=interactive(group(p),'grid')
   box(g,0,0,0,.834,1.12,.212,iron,.026)
   frame(g,0,0,.118,.794,1.08,.04,.031,tin)
-  const lid=animate(group(g,-.378,0,.149),'panelDoor')
-  box(lid,.378,0,0,.756,1.015,.057,'#a1a48e',.014)
-  sign(lid,.378,.122,.032,.467,.171,'ЩИТ  02',ink,'#fcd678',.62)
-  times(5,i=>box(lid,.378,-.204-i*.043,.033,.446,.016,.029,black))
-  both(k=>both(l=>{disk(lid,.378+.311*k,.439*l,.034,.024,.021,tin,12);box(lid,.378+.311*k,.439*l,.045,.037,.005,.002,black).rotation.z=k*.4}))
-  times(3,i=>times(3,j=>{box(g,(i-1)*.178,.394-j*.178,.109,.167,.162,.024,'#445654',.008);box(g,(i-1)*.178,.394-j*.178,.128,.145,.035,.012,brass)}))
-  box(g,0,-.263,.113,.455,.154,.04,black,.013)
-  const f=animate(portable(g,'fuse'),'?fitted');f.position.set(0,-.263,.152);f.rotation.z=PI/2
-  animate(disk(g,0,-.438,.122,.036,.035,live),'?power')
+  const lid=animate(group(g,-.378,0,.169),'panelDoor')
+  box(lid,.378,0,0,.756,1.015,.057,aged('#8e9e94',.46,.21),.014)
+  frame(lid,.378,0,.03,.69,.938,.009,.006,iron)
+  sign(lid,.378,.122,.034,.444,.157,'ЩИТ  02',ink,'#fcd678',.62)
+  sign(lid,.378,-.033,.034,.236,.062,'5 А   /   12 В',null,ink,.74)
+  times(5,i=>{box(lid,.378,-.152-i*.043,.033,.413,.023,.013,black,.006)
+    box(lid,.378,-.143-i*.043,.044,.428,.016,.029,iron,.008)})
+  both(k=>{cylinder(lid,0,.299*k,0,.028,.133,bronze);cylinder(lid,0,.299*k,0,.032,.069,tin)})
+  clamps.forEach(([x,y],i)=>{
+    const holder=group(lid,.378+x,y,.029)
+    disk(holder,0,0,0,.064,.013,iron)
+    ring(holder,0,0,.009,.053,.006,bronze)
+    const head=animate(group(holder,0,0,.012),'clamp')
+    head.userData.index=i
+    disk(head,0,0,0,.047,.021,tin,32)
+    disk(head,0,0,.011,.04,.006,brass,32)
+    box(head,0,0,.015,.08,.012,.003,black,.001)
+    box(head,0,.008,.015,.073,.003,.003,gold)
+    const dot=animate(disk(holder,x<0?.094:-.094,0,.011,.014,.008,black),'clampMark')
+    dot.userData.index=i
+  })
+  const plate=animate(group(g),'?cover')
+  box(plate,0,trackY,.109,.603,.605,.012,black,.01)
+  times(9,i=>{
+    const x=(i%3-1)*trackStep,y=trackY+(1-Math.floor(i/3))*trackStep
+    const base=part(group(plate,x,y,.113),'track'+i)
+    box(base,0,0,0,.183,.183,.016,'#344e51',.016)
+    disk(base,0,0,.008,.086,.009,iron)
+    ring(base,0,0,.013,.081,.003,tin)
+    const tile=animate(part(group(base,0,0,.014),'track'+i),'track')
+    tile.userData.index=i
+    // Угловой контакт соединяет верх и правую сторону. Прямой ведёт от верха до низа.
+    const d=trackStep/4
+    box(tile,0,d,.002,.033,2*d,.006,brass)
+    const straight=straightTrack(i)
+    box(tile,straight?0:d,straight?-d:0,.002,straight?.033:2*d,straight?2*d:.033,.006,brass)
+    disk(tile,0,0,.004,.029,.009,brass,20)
+    disk(tile,0,0,.009,.014,.003,black,20)
+  })
+  for(const k of [-1,1]){
+    const x=.33*k,y=trackY-k*trackStep
+    const key=k<0?'?fitted':'?power'
+    box(plate,.309*k,y,.125,.054,.03,.01,brass)
+    disk(plate,x,y,.123,.032,.012,bronze)
+    disk(plate,x,y,.133,.024,.009,black)
+    animate(disk(plate,x,y,.139,.022,.005,live),key)
+    animate(box(plate,.307*k,y,.132,.052,.03,.003,live),key)
+  }
+  box(plate,0,-.262,.113,.455,.154,.04,black,.013)
+  frame(plate,0,-.262,.131,.454,.157,.01,.012,tin)
+  both(k=>{
+    box(plate,.123*k,-.262,.138,.049,.107,.022,brass,.009)
+    box(plate,.123*k,-.262,.15,.033,.076,.008,bronze)
+  })
+  const f=animate(portable(plate,'fuse'),'?fitted');f.position.set(0,-.263,.172);f.rotation.z=PI/2
+  sign(plate,-.118,-.424,.112,.213,.071,'СЕТЬ',ink,'#dcd8c2',.64)
+  disk(plate,.071,-.424,.125,.046,.039,bronze)
+  disk(plate,.071,-.424,.144,.035,.01,black)
+  animate(disk(plate,.071,-.424,.153,.034,.009,live),'?power')
   return g
 }
 function wheel(p) {
@@ -2150,7 +2275,7 @@ function createOutlook(room,scope=false){
   const image=$(room.image)
   canvas.setAttribute('aria-label',scope?'Вид на буи через подзорную трубу':weather==='snow'?'Снег за окном':sea?'Дождь над морем у мыса Ветров':'Вечер над горным озером')
   const fingers=new Map()
-  const view={u:sea?.46:.305,v:.5,scale:1,curtain:!sea&&s.curtainClosed?1:0}
+  const view={filterX:.5,filterY:.492,u:sea?.46:.305,v:.5,scale:1,curtain:!sea&&s.curtainClosed?1:0}
   if(!sea&&s.time)s.plainGlass=true
   const cloth=!sea&&cached('outlookLinen',curtainFabric)
   const drops=weather==='rain'?glassBead():null
@@ -2203,10 +2328,13 @@ function createOutlook(room,scope=false){
     const [a,b]=fingers.values()
     return Math.max(12,Math.hypot(a.x-b.x,a.y-b.y))
   }
+  const filterRadius=()=>Math.min(w*.365,h*.284,187)
   function start(e){
     if(!w)layout()
     const x=e.clientX,y=e.clientY
-    fingers.set(e.pointerId,{x,y,x0:x,y0:y,moved:false,cloth:isFabric(x,y),from:view.curtain})
+    const filter=!sea&&s.time&&!s.plainGlass&&!s.curtainClosed&&
+      Math.hypot(x-w*view.filterX,y-h*view.filterY)<filterRadius()*1.08
+    fingers.set(e.pointerId,{x,y,x0:x,y0:y,moved:false,filter,cloth:isFabric(x,y),from:view.curtain})
     if(fingers.size>1)for(const p of fingers.values())p.moved=p.multi=true
   }
   function move(e){
@@ -2226,6 +2354,11 @@ function createOutlook(room,scope=false){
       motions.delete(view)
       view.curtain=cap(p.from+(x-p.x0)*(p.x0<w/2?1:-1)/(w*.418),0,1)
       invalidate()
+    }else if(p.filter&&!p.multi){
+      const margin=filterRadius()*.5
+      view.filterX=cap(view.filterX+(x-p.x)/w,margin/w,1-margin/w)
+      view.filterY=cap(view.filterY+(y-p.y)/h,margin/h,1-margin/h)
+      invalidate()
     }else if(!s.curtainClosed&&!p.multi)pan(x-p.x,y-p.y)
     p.x=x;p.y=y
   }
@@ -2242,6 +2375,7 @@ function createOutlook(room,scope=false){
     }
     if(p.moved||s.curtainClosed)return
     if(!sea&&s.time&&(!s.plainGlass||Math.hypot(p.x-w*.5,p.y-h*.82)<43)){
+      view.filterX=.5;view.filterY=.492
       toggleFlag('plainGlass','glass');return
     }
     zoom(view.scale>1.01?1/view.scale:1.75,p.x,p.y)
@@ -2392,9 +2526,10 @@ function createOutlook(room,scope=false){
   }
   function filterGlass(){
     const small=s.plainGlass
-    const radius=small?27:Math.min(w*.365,h*.284,187)
+    const radius=small?27:filterRadius()
+    const cx=w*(small?.5:view.filterX),cy=h*(small?.82:view.filterY)
     c.save()
-    c.translate(w*.5,h*(small?.82:.492))
+    c.translate(cx,cy)
     c.scale(radius/100,radius/100)
     c.rotate(-.16)
     c.shadowColor='#08161983';c.shadowBlur=12;c.shadowOffsetY=6
@@ -2409,18 +2544,21 @@ function createOutlook(room,scope=false){
     c.beginPath();c.arc(0,0,94,0,TAU);c.clip()
     c.rotate(.16)
     c.globalAlpha=.45
-    c.drawImage(image,(left-w*.5)*114/radius,(top-h*.492)*114/radius,W*114/radius,H*114/radius)
+    c.drawImage(image,(left-cx)*114/radius,(top-cy)*114/radius,W*114/radius,H*114/radius)
     c.globalAlpha=1
     const tint=c.createRadialGradient(-34,-72,8,0,0,96)
     tint.addColorStop(0,'#b3ecff7c');tint.addColorStop(.31,'#6be1ff30');tint.addColorStop(1,'#02182ea8')
     c.fillStyle=tint;c.fillRect(-98,-98,196,196)
-    c.restore()
-    c.beginPath();c.arc(0,0,87,3.54,4.52);c.lineWidth=2;c.strokeStyle='#d7f5ffbd';c.stroke()
     if(!small){
+      // Надпись неподвижна на стекле, фильтр показывает лишь участок под линзой.
+      c.translate((w*.5-cx)*100/radius,(h*.492-cy)*100/radius)
+      c.rotate(-.16)
       c.textAlign='center';c.fillStyle='#d6feff';c.shadowColor='#002545'
       c.shadowBlur=5;c.shadowOffsetY=1
       c.font='italic 49px Georgia';c.fillText('17:40',0,17)
     }
+    c.restore()
+    c.beginPath();c.arc(0,0,87,3.54,4.52);c.lineWidth=2;c.strokeStyle='#d7f5ffbd';c.stroke()
     c.restore()
   }
   function clothEdge(mirror){
@@ -2536,10 +2674,10 @@ const framing = {
   log: [0,0,.485,.651,1.36,0,.17],
   locker:[1.067,.095,1.76,2.45,.077,.072,1.465],
   wheel: [0,0,1.984,1.959,.01,0,.38],
-  grid: [0,0,1.18,1.456,.03,.096,.98],
+  grid: [0,0,1.046,1.32,.018,.036,.98],
   chart: [0,0,1.927,1.397,.054,0,.71],
   scope: [.993,0,1.734,1.966,.146,.1,1.02],
-  radio: [.415,.13,1.525,1.431,.142,.094,.603],
+  radio: [.345,.204,1.279,1.118,.096,.043,.608],
   beacon: [1.26,0,1.961,2.897,.095,.086,1.22]
 }
 // Детали соседних объектов, которые видны при приближении.
@@ -2645,6 +2783,7 @@ let yaw=.756,pitch=.477,zoom=1,spin=0,tilt=0,magnify=1,px=0
 let previousFocus=null
 let dirty=true,viewing=false,launch=0,lastFrame=0,marks={},screenW=0,screenH=0
 const ray=new T.Raycaster(), point=new T.Vector2(), pointers=new Map(), readyRooms=[]
+const standby=flat('#c77b32')
 const mutedShade=makeMat('#a38e74',.81), glaze=makeMat('#8bcbd9',.18,.27), blazing=flat('#fff1ba')
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
 function invalidate(){dirty=true}
@@ -2677,8 +2816,12 @@ function initView() {
     stopClick=false
     e.preventDefault();e.stopImmediatePropagation()
   },true)
-  can.addEventListener('lostpointercapture',e=>pointers.delete(e.pointerId))
-  can.addEventListener('pointercancel',e=>pointers.delete(e.pointerId))
+  function cancel(e){
+    cancelPull(pointers.get(e.pointerId))
+    pointers.delete(e.pointerId)
+  }
+  can.addEventListener('lostpointercapture',cancel)
+  can.addEventListener('pointercancel',cancel)
   can.addEventListener('wheel',e=>{ e.preventDefault();scaleBy(Math.exp(-e.deltaY*.0011)) },{passive:false})
   can.addEventListener('contextmenu',e=>e.preventDefault())
   can.addEventListener('pointerleave',()=>{$('hover').hidden=true})
@@ -2812,6 +2955,7 @@ function inspect(id,returnTo=null) {
   if(current==='window'){launch=0;model.vista.draw(performance.now())}
   recordVisibleClues()
   if(current==='clock')checkClock()
+  if(current==='radio')checkStation()
   if(current==='beacon'&&s.drive&&s.optic&&s.flags&&!s.aligned&&s.filters?.join('')==='012'){
     s.aligned=true;commit('lock')
   }
@@ -2848,21 +2992,73 @@ function tween(object,target,prop,v,animated,duration=388){
   if(!animated||reduced){target[prop]=v;motions.delete(object);return}
   if(motions.get(object)?.v!==v)motions.set(object,{target,prop,v,start:performance.now(),from:target[prop],duration})
 }
+// Для жеста и для обычного касания у детали одни и те же крайние положения.
+const rails={
+  drawer:['z',0,.571],midDrawer:['z',0,.574],lowDrawer:['z',0,.574],
+  sofaPillow:['x',.838,.09],chairPillow:['z',.042,.32]
+}
+function extended(key){
+  return key==='drawer'?!!s.openDesk&&!s.topShut:!!s[key]
+}
+function pullAt(x,y){
+  if(magnify>1||!['desk','chair','sofa'].includes(current))return
+  const touch=hit(x,y)
+  if(touch?.id!==current)return
+  const key=partAt(touch.entry)
+  if(!Object.hasOwn(rails,key)||key==='drawer'&&!s.openDesk)return
+  const [axis,start,end]=rails[key]
+  let obj=touch.entry.object
+  while(obj&&obj.userData.anim!==key)obj=obj.parent
+  if(!obj)return
+  const from=obj.position.clone(),to=from.clone()
+  from[axis]=start;to[axis]=end
+  obj.parent.localToWorld(from).project(camera)
+  obj.parent.localToWorld(to).project(camera)
+  const dx=(to.x-from.x)*screenW/2,dy=(from.y-to.y)*screenH/2
+  const offset=(obj.position[axis]-start)/(end-start)
+  return {key,obj,dx,dy,start,end,axis,offset,opened:extended(key)}
+}
+function pullMove(p,x,y) {
+  const r=p.pull
+  const travel=((x-p.sx)*r.dx+(y-p.sy)*r.dy)/Math.max(1,r.dx*r.dx+r.dy*r.dy)
+  const value=cap(r.offset+travel,0,1)
+  if(!r.gripped&&Math.abs(value-r.offset)>.025){
+    r.gripped=true;fx.play(r.key.endsWith('Pillow')?'cloth':'slide')
+  }
+  if(r.key==='sofaPillow'&&!s.cobalt&&!s.glass){
+    const lens=world.dynamic.find(o=>o.userData.anim==='reward:sofaPillow:cobalt')
+    lens.visible=value>.17
+  }
+  motions.delete(r.obj)
+  r.obj.position[r.axis]=r.start+(r.end-r.start)*value
+  r.changed=r.opened?value<.62:value>.38
+  renderer.shadowMap.needsUpdate=true
+  invalidate()
+}
+function cancelPull(p){
+  if(!p?.pull)return
+  p.pull=null
+  if(p.moved)refreshView(true)
+}
 function animateObjects(list,detail,animated=false) {
   const lamps=!s.dark&&!s.lampOff
+  const tracks=s.wires||initialTracks
+  const powered=s.fitted&&powerPath(tracks).path
   for(const o of list) {
     const key=o.userData.anim
-    if(key[0]==='?')o.visible=!!s[key.slice(1)]
+    if(Object.hasOwn(rails,key)){
+      const [axis,start,end]=rails[key]
+      tween(o,o.position,axis,extended(key)?end:start,animated)
+    }else if(key[0]==='?')o.visible=!!s[key.slice(1)]
     else if(key[0]==='!')o.visible=!s[key.slice(1)]
     else if(key.startsWith('reward:')){
-      const [,open,taken]=key.split(':');o.visible=!!s[open]&&!s[taken]
+      const [,open,taken]=key.split(':');o.visible=!!s[open]&&!s[taken]&&!(s.glass&&(taken==='cobalt'||taken==='rim'))
     }else switch(key){
       case 'dark':o.visible=!!s.dark;break
       case 'course':o.visible=(s.course?.length||0)>o.userData.index;break
       case 'minute':o.rotation.z=-(s.minutes||0)*PI/30;break
       case 'hour':o.rotation.z=-((s.hours||12)+(s.minutes||0)/60)*PI/6;break
       case 'toggle':tween(o,o.rotation,'x',s.dark?.33:-.33,animated,115);break
-      case 'chairPillow':case 'sofaPillow':tween(o,o.position,'y',s[key]?1.19:.88,animated);break
       case 'volume':tween(o,o.position,'z',o.userData.base+(s.volume===o.userData.part?.122:0),animated,230);break
       case 'bookSlide':{
         const i=o.userData.index
@@ -2871,11 +3067,30 @@ function animateObjects(list,detail,animated=false) {
       }
       case 'spine':tween(o,o.position,'z',!s.books&&s.bookOrder?.includes(o.userData.index)?.084:0,animated,157);break
       case 'cabinet':tween(o,o.rotation,'y',s.cabinet?o.userData.edge*1.448:0,animated);break
-      case 'lowDrawer':case 'midDrawer':tween(o,o.position,'z',s[key]?.574:0,animated);break
       case 'lid':tween(o,o.rotation,'x',s.assembled?-1.891:0,animated);break
-      case 'drawer':tween(o,o.position,'z',s.openDesk&&!s.topShut?.571:0,animated);break
       case 'door':tween(o,o.rotation,'y',s.unlocked?-.52:0,animated);break
-      case 'panelDoor':tween(o,o.rotation,'y',s.cover?-1.797:0,animated);break
+      case 'clamp':case 'clampMark':{
+        const open=s.cover||s.clamps&(1<<o.userData.index)
+        if(key==='clamp')tween(o,o.rotation,'z',open?PI/2:0,animated,228)
+        else o.material=open?live:colorMat('#4b2821')
+        break
+      }
+      case 'panelDoor':{
+        tween(o,o.rotation,'y',s.cover?-1.797:0,animated,422)
+        const move=motions.get(o)
+        if(move&&s.cover&&!move.delayed){move.start+=225;move.delayed=true}
+        break
+      }
+      case 'track':{
+        const i=o.userData.index
+        const base=motions.get(o)?.v??o.rotation.z
+        const step=PI/2
+        const steps=((tracks[i]+Math.round(base/step))%4+4)%4
+        const angle=animated?base-step*steps:-step*tracks[i]
+        tween(o,o.rotation,'z',angle,animated,155)
+        for(let j=0;j<3;j++)o.children[j].material=powered&&powered.has(i)?live:brass
+        break
+      }
       case 'lockerDoor':tween(o,o.rotation,'y',s.lockerOpen&&!s.lockerShut?-1.655:0,animated);break
       case 'lampShade':o.material=lamps?lit:mutedShade;break
       case 'lampGlow':o.visible=lamps;break
@@ -2899,10 +3114,18 @@ function animateObjects(list,detail,animated=false) {
       case 'tilt':o.rotation.x=-.19;break
       case 'leftDrape':case 'rightDrape':tween(o,o.scale,'x',s.curtainClosed?2.382:.736,animated,805);break
       case 'hook':tween(o,o.position,'x',o.userData.fraction*(s.curtainClosed?2.382:.736),animated,805);break
+      case 'tuner':{
+        const digit=s.radioPins?.[o.userData.index]||0
+        const base=-digit*TAU/10
+        tween(o,o.rotation,'z',base+TAU*Math.round((o.rotation.z-base)/TAU),animated,118)
+        break
+      }
+      case 'receiver':o.material=s.power?standby:colorMat(black);break
       case 'radioRead':{
-        const freq=s.signal?'8 3 6':s.power?'0 0 0':'— — —'
-        o.material=cached('read'+freq,()=>sign(new T.Group(),0,0,0,.366,.133,freq,'#231d18',s.power?'#ffcb71':'#97775b',.73).material)
-      }break
+        const digit=s.power?String(s.radioPins?.[o.userData.index]||0):'—'
+        o.material=cached('read'+digit,()=>sign(new T.Group(),0,0,0,.17,.117,digit,'#221c14',s.power?'#ffcb71':'#8d774e',.86).material)
+        break
+      }
     }
   }
 }
@@ -3052,10 +3275,18 @@ function dragStart(e) {
   const dial=current==='clock'&&s.wound&&!s.timed&&side()==='front'&&dialPoint(x,y)
   const radius=dial?Math.hypot(dial.x,dial.y):0
   const hand=radius>.055&&radius<.402?(radius<.233?'hours':'minutes'):null
+  let tuner=null
+  if(current==='radio'&&s.power&&!s.signal){
+    const touch=hit(x,y)
+    if(touch?.id==='radio'){
+      const at=model.item.worldToLocal(touch.entry.point.clone())
+      tuner=tunerAt(at.x,at.y)
+    }
+  }
   const collision=!current&&!inside?hit(x,y):null
   const front=collision&&collision.entry.point.dot(orient(yaw,0,1))>.15
-  pointers.set(e.pointerId,{x,y,sx:x,sy:y,hand,moved:false,sign:front?-1:1})
-  if(pointers.size>1)for(let p of pointers.values()){p.moved=true;p.hand=null}
+  pointers.set(e.pointerId,{x,y,sx:x,sy:y,hand,tuner,stops:0,pull:pullAt(x,y),moved:false,sign:front?-1:1})
+  if(pointers.size>1)for(let p of pointers.values()){cancelPull(p);p.moved=true;p.hand=p.tuner=null}
   e.currentTarget.setPointerCapture(e.pointerId)
   $('hover').hidden=true
 }
@@ -3081,6 +3312,12 @@ function drag(e) {
   const dx=x-p.x,dy=y-p.y,w=Math.min(screenW,750)
   p.x=x;p.y=y;p.moved=true
   if(current){
+    if(p.tuner!==null){
+      const step=Math.round((p.sy-y)/22)
+      if(step!==p.stops){turnStation(p.tuner,step-p.stops);p.stops=step}
+      return
+    }
+    if(p.pull)return pullMove(p,x,y)
     if(p.hand){
       const xy=dialPoint(x,y)
       if(xy)setDial(xy.x,xy.y,p.hand)
@@ -3106,6 +3343,13 @@ function drag(e) {
 function dragEnd(e) {
   const p=pointers.get(e.pointerId)
   pointers.delete(e.pointerId)
+  if(p?.moved&&p.tuner!==null)return checkStation()
+  if(p?.moved&&p.pull){
+    const {key,changed}=p.pull
+    if(!changed)return refreshView(true)
+    if(key.endsWith('Pillow'))return toggleFlag(key,'settle')
+    return openDrawer(key,true)
+  }
   if(p?.moved&&p.hand){checkClock();return}
   if(p?.moved&&current){recordVisibleClues();return}
   if(!p||p.moved||Math.hypot(e.clientX-p.sx,e.clientY-p.sy)>8)return
@@ -3143,11 +3387,11 @@ const names = {
   chest:'Шкатулка',desk:'Бюро',sofa:'Диван',chair:'Кресло',lamp:'Торшер',plant:'Фикус',diary:'Дневник',cup:'Чашка',
   ring:'Спасательный круг',boat:'Макет шхуны',radio:'Радиостанция',grid:'Щиток',chart:'Морская карта',
   wheel:'Штурвал',locker:'Шкафчик',beacon:'Фонарь маяка',log:'Вахтенный журнал',scope:'Подзорная труба',light:'Судовой фонарь',
-  crank:'Заводной ключ',glass:'Синее стекло',small:'Малый ключ',inlay:'Резная вставка',key:'Ключ от дома',
+  rim:'Оправа',cobalt:'Синий фильтр',crank:'Заводной ключ',glass:'Синее стекло',small:'Малый ключ',inlay:'Резная вставка',key:'Ключ от дома',
   fuse:'Предохранитель',tool:'Отвёртка',lockerKey:'Стальной ключ',gear:'Шестерня',lens:'Линза',exit:'Ключ от башни'
 }
-const portableItems=new Set(['crank','glass','small','inlay','key','fuse','tool','lockerKey','gear','lens','exit'])
-const lakeNote = 'Давно я не бывал в дедушкином доме. Сегодня пришло его письмо. Маяк погас, а на мыс можно попасть только с последним паромом.\n\n«Билет лежит вместе с ключом. Если забудешь код бюро, погаси свет и посмотри на кладку над огнём. Время отплытия я записал на оконном стекле».'
+const portableItems=new Set(['rim','cobalt','crank','glass','small','inlay','key','fuse','tool','lockerKey','gear','lens','exit'])
+const lakeNote = 'Давно я не бывал в дедушкином доме. Сегодня пришло его письмо. Маяк погас, а на мыс можно попасть только с последним паромом.\n\n«Билет лежит вместе с ключом. Если забудешь код бюро, погаси свет и посмотри на кладку над огнём. Время отплытия ищи на окне через синее стекло. Я вынул его из оправы, когда читал на диване».'
 const seaNote = 'Смотритель оставил журнал открытым.\n\n«Шторм выбил щиток. Запасную деталь прикрепил к спасательному кругу. Инструмент спрятал в судне, которое никогда не выходит в море.\n\nПосле ремонта посмотри в трубу. Частота берега — номера буёв от ближнего к дальнему. Сверь ответ с картой при погашенном свете».'
 const bookVerse = 'Солнце коснулось вершины, скользнуло по кронам сосен и отразилось в озере.'
 const legend = 'Короткая вспышка — точка, длинная — черта.\nСевер  • •       Восток  • —\nЮг  — —       Запад  — •'
@@ -3157,7 +3401,9 @@ const tasks = [
     ['code','Найди дневник на столике. Что должно исчезнуть, чтобы проявились цифры?','Погаси свет выключателем возле двери. Осмотри кладку камина, пока в комнате темно.'],
     ['openDesk','Цифры над огнём подходят к одному из замков.','Поверни комнату до бюро с ящиками. Набери 6148 на четырёх колёсиках. Проводи по ним вверх или вниз.'],
     ['crank','В открытом ящике бюро лежит заводной ключ.','Осмотри бюро и забери ключ.'],
-    ['glass','Проверь, всё ли ты вынес из бюро.','В ящике осталось синее стекло. Забери его.'],
+    ['rim','В ящике есть предмет с узором на ручке.','Забери из верхнего ящика бюро пустую оправу.'],
+    ['cobalt','Где дедушка читал? Поищи узор с ручки оправы.','Сдвинь светлую подушку на диване влево и забери синий фильтр.'],
+    ['glass','Синему фильтру нужна ручка.','Перетащи синий фильтр на оправу в нижнем ряду или коснись их по очереди.'],
     ['time','Цветное стекло меняет то, что видно на просвет.','Коснись окна и выбери синее стекло внизу. Если закрыты шторы, раздвинь их касанием.'],
     ['wound','У настенных часов две стороны.','Приблизь часы над камином и поверни циферблат от себя. На обратной стороне примени заводной ключ.'],
     ['timed','На циферблате нужно выставить время последнего парома.','Коснись цифры 5 для часов и внешней риски у 8 для минут. Можно вести стрелки пальцем. Замок откроется в 5:40.'],
@@ -3175,11 +3421,11 @@ const tasks = [
   ],[
     ['tool','Смотритель упомянул судно, которое никогда не выходит в море.','Проведи вверх по макету шхуны. Сними отвёртку.'],
     ['fuse','У спасательного круга есть скрытая сторона.','Разверни спасательный круг и сними предохранитель с обратной стороны.'],
-    ['cover','У щитка есть винты.','Осмотри щиток, выбери отвёртку из инвентаря.'],
+    ['cover','Крышка держится в четырёх местах.','С отвёрткой в инвентаре коснись каждого винта по углам щитка. У повёрнутого винта появится зелёная метка.'],
     ['fitted','В щитке пустые клеммы.','Вставь предохранитель в щиток.'],
-    ['power','Все девять контактов должны составить одну линию.','Веди линию от левой верхней клеммы вправо, вниз, влево, вниз и снова вправо. Нажимай на плитки, чтобы поворачивать.'],
+    ['power','Все девять контактов должны составить одну линию.','Поворачивай контакты на щитке касанием. От левой верхней клеммы веди светящуюся дорожку вправо, вниз, влево, вниз и снова вправо.'],
     ['freq','В журнале сказано, в каком порядке читать номера буёв.','Посмотри в трубу на треноге. Чем ниже буй в кадре, тем он ближе. Номера от ближнего к дальнему — 8, 3, 6.'],
-    ['signal','Буйки подсказывают частоту радиостанции.','Набери 836 на радиостанции и прими сигнал.'],
+    ['signal','Буйки подсказывают частоту радиостанции.','Коснись ручек под цифрами или веди по ним вверх и вниз. Выставь 836. Касание приёмника повторит сигнал.'],
     ['legend','В темноте на карте видны служебные пометки.','Выключи свет у двери и осмотри морскую карту.'],
     ['steered','Переведи каждую пару вспышек в сторону света по карте.','Нажми на рукоятки штурвала в порядке З, С, В, Ю, В. Центр сбрасывает набор.'],
     ['lockerKey','В центре штурвала что-то блестит.','Забери стальной ключ из ступицы.'],
@@ -3198,7 +3444,7 @@ const tasks = [
 ]
 function nextHint(){
   const chain=tasks[chapter]
-  return chain.find(([flag])=>!s[flag])||chain.at(-1)
+  return chain.find(([flag])=>!s[flag]&&!(flag==='freq'&&s.signal)&&!(s.glass&&['rim','cobalt'].includes(flag)))||chain.at(-1)
 }
 
 </script>
@@ -3402,7 +3648,7 @@ function help() {
     ['eye','Переключайся между макетом и видом изнутри. Лупа покажет, что можно осмотреть.'],
     ['cube','Нажимай прямо на выключатели, книжные корешки, ручки и находки. Взятые в руки вещи можно переворачивать. Два пальца приближают детали.'],
     ['eye','В окне коснись ткани, чтобы раздвинуть шторы. Веди пальцем по стеклу, коснись пейзажа для приближения.'],
-    ['rooms','Найденные предметы лежат внизу. Открой нужный объект и нажми на подходящую вещь в инвентаре. Два нажатия на вещь в обзоре откроют её крупно.'],
+    ['rooms','Перетащи находку на другую в нижнем ряду или на предмет в комнате. Можно и наоборот — приблизь предмет и коснись нужной вещи внизу. Дважды коснись находки в обзоре, чтобы повернуть её в руках.'],
     ['book','Здесь хранятся прочитанные записки и найденные улики.'],
     ['bulb','На старте есть один ключ для подсказки. Игра сохраняется в этом браузере.']
   ]){const a=para(p,t,'how');a.insertAdjacentHTML('afterbegin',icon(i))}
@@ -3488,6 +3734,8 @@ async function full(){
 }
 const itemPaths={
   crank:'<circle cx="18" cy="12" r="7"/><circle cx="31" cy="12" r="7"/><path d="M24 17v24m-4-1h8" stroke-width="5"/>',
+  cobalt:'<circle fill="#2050bf" cx="24" cy="24" r="15" stroke="#90d5ff"/><path d="M14 24 24 14" stroke="#fff"/>',
+  rim:'<circle cx="23" cy="17" r="13"/><path d="M23 30v14" stroke-width="6"/><path d="M23 36v2" stroke="#c97635"/>',
   glass:'<circle fill="#3674ae" cx="23" cy="17" r="13"/><path d="M23 30v14" stroke-width="6"/><path d="m14 18 10-10"/>',
   fuse:'<path d="M17 7h14v34H17z" fill="#eee5cd"/><path d="M18 10h12M18 38h12" stroke="#90a5b7" stroke-width="7"/>',
   gear:'<circle cx="24" cy="24" r="14" stroke-width="6"/><circle cx="24" cy="24" r="5"/><path d="M24 4v15m0 10v15M4 24h15m10 0h15M10 10l10 10m8 8 10 10M10 38l10-10m8-8 10-10"/>',
@@ -3497,6 +3745,63 @@ const itemPaths={
 }
 function itemIcon(id){
   return '<svg class="object" viewBox="0 0 48 48" style="color:'+(id==='lockerKey'?'#dce7ed':'#ebbd76')+'"><g transform="rotate(39 24 24)" stroke-width="3">'+(itemPaths[id]||'<circle cx="24" cy="12" r="8" stroke-width="4"/><path d="M24 20v23m0-3h10m-9-6h6" stroke-width="4"/>')+'</g></svg>'
+}
+// Во время переноса нижний ряд сохраняет раскладку, а под пальцем виден предмет.
+function carryFrom(slot,id){
+  slot.dataset.item=id
+  let drag,fly,carried=false
+  slot.onpointerdown=e=>{
+    if(e.button!==0||!e.isPrimary)return
+    carried=false
+    drag={x:e.clientX,y:e.clientY,id:e.pointerId}
+    slot.setPointerCapture(e.pointerId)
+  }
+  slot.onpointermove=e=>{
+    if(e.pointerId!==drag?.id)return
+    if(!fly){
+      if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<8)return
+      carried=true
+      fly=row($('play'),'carried')
+      fly.setAttribute('aria-hidden','true')
+      fly.innerHTML=itemIcon(id)
+      slot.classList.add('carrying')
+      fx.play('lift')
+    }
+    fly.style.transform='translate3d('+(e.clientX-33)+'px,'+(e.clientY-68)+'px,0)'
+  }
+  function reset(){
+    fly?.remove();fly=null;drag=null
+    slot.classList.remove('carrying')
+  }
+  slot.onpointercancel=slot.onlostpointercapture=reset
+  slot.onpointerup=e=>{
+    if(e.pointerId!==drag?.id)return
+    reset()
+    if(!carried||!$('shade').hidden)return
+    const here=document.elementFromPoint(e.clientX,e.clientY)
+    const other=here?.closest('.slot')?.dataset.item
+    if(other){
+      if(other!==id&&!joinParts(id,other))wrong()
+      return
+    }
+    if(!here?.closest('#world,#outlook,#pins'))return
+    if(current==='window')return useItem(id)
+    const touch=hit(e.clientX,e.clientY,11)
+    const at=here.closest('[data-object]')?.dataset.object||touch?.id
+    if(!at)return
+    if(joinParts(id,at))return
+    if(at!==fittings[id]?.[0])return wrong()
+    selected=''
+    if(current==='grid'&&touch?.entry){
+      if(id==='tool')return touchModel(touch.entry)
+      const point=model.item.worldToLocal(touch.entry.point.clone())
+      if(id==='fuse'&&(point.y>-.11||Math.abs(point.x)>.29))return wrong()
+    }
+    if(at!==current)inspect(at)
+    useItem(id)
+  }
+  // Safari может послать click после pointerup, включая отпускание над чужой ячейкой.
+  slot.onclick=e=>{if(!carried||!e.detail)useItem(id)}
 }
 function updateUI(){
   const detail=!!current
@@ -3510,9 +3815,10 @@ function updateUI(){
     const id=s.items[i]
     const b=button('',()=>useItem(id),'slot'+(id&&id===selected?' selected':''),bar)
     b.disabled=!id
-    if(id){b.innerHTML=itemIcon(id);b.title=names[id];b.setAttribute('aria-label',names[id])}
+    if(id){carryFrom(b,id);b.innerHTML=itemIcon(id);b.title=names[id];b.setAttribute('aria-label',names[id])}
     else {b.innerHTML='<i></i>';b.setAttribute('aria-label','Пустая ячейка')}
   })
+  bar.classList.toggle('scrollable',bar.scrollWidth>bar.clientWidth+1)
   if(selected)bar.querySelector('.selected')?.scrollIntoView({block:'nearest',inline:'nearest'})
 }
 function commit(effect='lock'){
@@ -3523,8 +3829,8 @@ function commit(effect='lock'){
 function take(id){
   if(s[id])return
   s[id]=true;s.items.push(id)
-  commit(id==='glass'||id==='lens'?'glass':id==='inlay'||id==='tool'?'lift':'take')
-  const slot=$('inventory').lastElementChild
+  commit(id==='glass'?'assemble':id==='lens'||id==='cobalt'?'crystal':'take')
+  const slot=$('inventory').querySelector('[data-item="'+id+'"]')
   slot.classList.add('acquired')
   slot.scrollIntoView({block:'nearest',inline:'nearest'})
 }
@@ -3535,16 +3841,29 @@ const fittings={
   fuse:['grid','fitted'],lockerKey:['locker','lockerOpen'],gear:['beacon','drive'],
   lens:['beacon','optic'],exit:['door','unlocked']
 }
+const isFilterPart=id=>id==='rim'||id==='cobalt'
+function joinParts(a,b){
+  if(a===b||!isFilterPart(a)||!isFilterPart(b)||!s.items.includes(a)||!s.items.includes(b))return false
+  s.items=s.items.filter(i=>!isFilterPart(i))
+  take('glass')
+  if(isFilterPart(current))inspect('glass')
+  return true
+}
 function useItem(id){
   if(!id||!s.items.includes(id))return
-  if(!current||portableItems.has(current)){
+  if(joinParts(id,selected)||joinParts(id,current))return
+  if(!current||portableItems.has(current)||isFilterPart(id)){
     if(current===id){selected=id;exitInspect()}
-    else if(selected===id||current){selected='';inspect(id)}
+    else if(selected===id||portableItems.has(current)){selected='';inspect(id,current&&!portableItems.has(current)?current:null)}
     else{selected=id;fx.play('tap');updateUI()}
     return
   }
   const [target,flag]=fittings[id]
   if(current!==target||id==='fuse'&&!s.cover||id==='crank'&&side()!=='back')return wrong()
+  if(id==='tool'){
+    selected=selected==='tool'?'':'tool'
+    fx.play('lift');updateUI();return
+  }
   if(current==='beacon'&&model.back!==(id==='gear'))walkAroundBeacon()
   s.items=s.items.filter(i=>i!==id)
   s[flag]=true
@@ -3568,15 +3887,19 @@ function flip(){
   fx.play('focus');recordVisibleClues();invalidate()
 }
 function drawCurtains(){toggleFlag('curtainClosed','curtain')}
-function openDrawer(name){
+function openDrawer(name,pulled=false){
   if(name==='drawer'&&!s.openDesk)return digits('Бюро','6148',()=>{
     s.code=true;s.lowDrawer=s.midDrawer=false
-    solve('openDesk','wood')
+    solve('openDesk','deskLock')
+    for(const obj of [world.dynamic.find(o=>o.userData.anim==='drawer'),model]){
+      const move=motions.get(obj)
+      if(move)move.start+=172
+    }
   })
   const prop=name==='drawer'?'topShut':name
   s[prop]=!s[prop]
   for(const key of ['lowDrawer','midDrawer','topShut'])if(key!==prop)s[key]=key==='topShut'&&!!s.openDesk
-  commit('wood')
+  commit(pulled?'stopDrawer':extended(name)?'drawerOpen':'drawerClose')
 }
 function touchModel(entry){
   const tag=partAt(entry),{x,y,z}=model.item.worldToLocal(entry.point.clone())
@@ -3598,9 +3921,9 @@ function touchModel(entry){
       if(model.bookRow)inspectBooks(false)
       return
     case 'desk':
-      if((tag==='glass'||tag==='crank')&&s.openDesk&&!s.topShut)return take(tag)
+      if((tag==='rim'||tag==='crank')&&s.openDesk&&!s.topShut)return take(tag)
       if(s.openDesk&&!s.topShut&&tag==='drawer'&&z<.8){
-        if(!s.glass&&Math.abs(x-.28)<.21)return take('glass')
+        if(!s.glass&&!s.rim&&Math.abs(x-.28)<.21)return take('rim')
         if(!s.crank&&Math.abs(x+.28)<.205)return take('crank')
         return
       }
@@ -3619,7 +3942,8 @@ function touchModel(entry){
       if(y<1.32&&Math.abs(x)<.81)return toggleFlag('embers','wood')
       return
     case 'chair':case 'sofa':
-      if(tag===current+'Pillow')toggleFlag(current+'Pillow','cloth')
+      if(tag===current+'Pillow')return toggleFlag(current+'Pillow','cloth')
+      if(current==='sofa'&&s.sofaPillow&&!s.glass&&!s.cobalt&&(tag==='cobalt'||Math.hypot(x-.804,y-.709)<.196))return take('cobalt')
       return
     case 'door':
       if(s.unlocked)return finish()
@@ -3662,17 +3986,14 @@ function touchModel(entry){
     case 'plant':
       world.targets.plant.rotation.y+=.86;spin-=.86;invalidate();fx.play('paper');return
     case 'scope':return scopeDialog()
-    case 'grid':
-      if(s.power)return fx.play('switch')
-      if(s.fitted)return wirePuzzle()
-      return wrong()
-    case 'radio':
+    case 'grid':return panelTouch(x,y,tag)
+    case 'radio':{
       if(!s.power)return fx.play('switch')
       if(s.signal)return transmission()
-      return digits('Частота берега','836',()=>{
-        if(!s.freq)return wrong()
-        note('signal','Сигнал станции',waveCode);commit('radio');transmission()
-      })
+      const i=tunerAt(x,y)
+      if(i!==null)turnStation(i,1)
+      return checkStation()
+    }
     case 'beacon':
       if(s.lit){
         if(!s.exit&&(tag==='exit'||y<1))take('exit')
@@ -3695,7 +4016,7 @@ function row(parent,cls='row'){
 function digits(title,answer,success){
   const p=dialog(title,'Кодовый механизм')
   const r=row(p,'dials')
-  const values=s[answer.length===4?'deskPins':'radioPins'] ||= Array(answer.length).fill(0)
+  const values=s.deskPins ||= Array(answer.length).fill(0)
   function check(){
     if(values.join('')===answer&&p.contains(r)&&!$('shade').hidden)success()
   }
@@ -3791,39 +4112,51 @@ function picturePuzzle(){
     b.style.transform='rotate('+n*90+'deg)'
   })
 }
-function wirePuzzle(){
-  const p=dialog('Цепь питания','Щиток')
-  const box=row(p,'circuit'),r=row(box,'wires')
-  const turns=s.wires ||= [1,3,0,3,1,0,1,3,1]
-  // 0,1,2,3 — север, восток, юг, запад. Углы от исходной пары север-восток.
-  const straight=[0,1,4,7,8]
-  function ports(i){
-    const t=turns[i]
-    return [t,(t+(straight.includes(i)?2:1))%4]
+// Координаты привязаны к лицевой стороне щитка. Винты остаются в гнёздах.
+const clamps=[[-.301,.426],[.301,.426],[-.301,-.426],[.301,-.426]]
+const trackStep=.19,trackY=.157
+const initialTracks=[1,3,0,3,1,0,1,3,1]
+const straightTrack=i=>[0,1,4,7,8].includes(i)
+function powerPath(turns){
+  let i=0,from=3
+  const path=new Set()
+  while(i>=0&&i<9&&!path.has(i)){
+    const a=turns[i],b=(a+(straightTrack(i)?2:1))%4
+    if(from!==a&&from!==b)break
+    path.add(i)
+    const dir=from===a?b:a
+    if(i===8&&dir===1&&path.size===9)return {path,complete:true}
+    if(dir===1&&i%3===2||dir===3&&i%3===0)break
+    i+=[-3,1,3,-1][dir];from=(dir+2)%4
   }
-  function update(){
-    let i=0,from=3
-    const seen=new Set()
-    while(i>=0&&i<9&&!seen.has(i)) {
-      const pair=ports(i)
-      if(!pair.includes(from))break
-      seen.add(i)
-      const dir=pair.find(x=>x!==from)
-      if(i===8&&dir===1&&seen.size===9){solve('power','switch');return}
-      if((dir===1&&i%3===2)||(dir===3&&i%3===0))break
-      i+=[-3,1,3,-1][dir];from=(dir+2)%4
+  return {path,complete:false}
+}
+function panelTouch(x,y,tag){
+  if(!s.cover){
+    const i=clamps.findIndex(([u,v])=>Math.hypot(u-x,v-y)<.091)
+    if(i<0||!s.items.includes('tool'))return wrong()
+    const bit=1<<i
+    if(s.clamps&bit)return fx.play('tap')
+    s.clamps=(s.clamps||0)|bit
+    if(s.clamps===15){
+      s.cover=true
+      s.items=s.items.filter(id=>id!=='tool')
+      commit('release')
+    }else{
+      selected='tool';save();updateUI();refreshView(true);fx.play('screw')
     }
-    for(const [j,btn] of [...r.children].entries()){
-      btn.classList.toggle('wired',seen.has(j))
-      btn.querySelector('svg').style.transform='rotate('+90*turns[j]+'deg)'
-    }
+    return
   }
-  times(9,i=>{
-    const b=button('',()=>{turns[i]=(turns[i]+1)%4;fx.play('dial');save();update()},'wire',r)
-    b.innerHTML='<svg viewBox="0 0 64 64"><path d="M32 0V32'+(straight.includes(i)?'V64':'H64')+'"/><circle cx="32" cy="32" r="7"/></svg>'
-    b.setAttribute('aria-label','Контакт '+(i+1))
-  })
-  update()
+  if(s.power)return fx.play('switch')
+  if(!s.fitted){
+    if(y<-.16&&Math.abs(x)<.255&&s.items.includes('fuse'))return useItem('fuse')
+    return wrong()
+  }
+  if(!/^track[0-8]$/.test(tag))return
+  const i=Number(tag.at(-1)),turns=s.wires ||= initialTracks.slice()
+  turns[i]=(turns[i]+1)%4
+  s.power=powerPath(turns).complete
+  commit(s.power?'relay':'contact')
 }
 function turnFilter(y){
   const i=Math.round((1.829-y)/.264)
@@ -3837,25 +4170,43 @@ function scopeDialog(){
   note('freq','Вид в трубу','У скалы — 8. Посередине — 3. У горизонта — 6.')
   inspect('window','scope')
 }
-let playback=0
+const tunerSpacing=.253
+function tunerAt(x,y){
+  if(current!=='radio'||!s.power||s.signal||y<.064||y>.462)return null
+  const i=Math.round(x/tunerSpacing)
+  if(Math.abs(i)>1||Math.abs(x-i*tunerSpacing)>.124)return null
+  return i+1
+}
+function turnStation(i,delta){
+  const values=s.radioPins ||= [0,0,0]
+  values[i]=((values[i]+delta)%10+10)%10
+  fx.play('tune');save();refreshView(true)
+}
+function checkStation(){
+  if(!s.power||s.signal||s.radioPins?.join('')!=='836')return
+  note('signal','Сигнал станции · 836 кГц',waveCode)
+  commit('radio');transmission()
+}
 function transmission(){
-  const p=dialog('Сигнал станции','836 кГц')
-  const r=row(p,'signal')
-  const lamp=button('',transmission,'lamp',r)
-  lamp.setAttribute('aria-label','Повторить сигнал')
-  para(p,waveCode,'morse')
-  const stamp=++playback
-  let t=0
-  for(const sym of waveCode.replaceAll(' ','')){
-    if(sym==='/'){t+=390;continue}
-    const len=sym==='•'?157:402
+  // Повтор прерывает старую последовательность. При выходе из осмотра лампа гаснет.
+  const scene=model,run=scene.pulses={},lamp=world.dynamic.find(o=>o.userData.anim==='receiver')
+  const valid=()=>scene===model&&scene.pulses===run&&viewing&&!document.hidden&&$('shade').hidden
+  const light=on=>{lamp.material=on?live:standby;invalidate()}
+  light(false)
+  const symbols=[...waveCode.replaceAll(' ','')]
+  function next(){
+    if(!valid()||!symbols.length)return
+    const sym=symbols.shift()
+    if(sym==='/')return setTimeout(next,355)
+    const dot=sym==='•'
+    light(true);fx.play(dot?'dot':'dash')
     setTimeout(()=>{
-      if(stamp!==playback||$('shade').hidden||!lamp.isConnected)return
-      lamp.classList.add('on');fx.play(sym==='•'?'dot':'dash')
-      setTimeout(()=>lamp.classList.remove('on'),len)
-    },t)
-    t+=len+143
+      if(scene!==model||scene.pulses!==run)return
+      light(false)
+      if(valid())setTimeout(next,168)
+    },dot?157:402)
   }
+  setTimeout(next,354)
 }
 function boot(){
   for(const b of document.querySelectorAll('[data-i]')) setIcon(b,b.dataset.i,b.getAttribute('aria-label'))
