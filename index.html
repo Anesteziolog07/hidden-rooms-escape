@@ -276,7 +276,7 @@ summary{padding:14px 0 6px;cursor:pointer;font-weight:700;color:var(--gold)}
 <meta name="apple-mobile-web-app-title" content="Hidden Rooms">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="robots" content="noindex,nofollow">
-<meta name="game-build" content="fa0b45db">
+<meta name="game-build" content="3054193a">
 <link rel="manifest" href="./manifest.webmanifest">
 
 </head>
@@ -1257,7 +1257,6 @@ function seating(p,chair=false){
     orb(g,k*(w/2-.123),.812,.016,.148,.094,.502,lightM)
   })
   const pad=animate(cushion(g,w/2-.522,.88,.042,.56,fabric(chair?'#d8bc8d':'#ebcfa7'),1),chair?'chairPillow':'sofaPillow')
-  pad.userData.travel=0
   // Вышивка лежит на наволочке и не отбрасывает отдельную тень.
   const stitch=paint(chair?'sprig':'lozenge',256,256,(a,w,h)=>{
     a.translate(w/2,h/2)
@@ -1283,13 +1282,13 @@ function seating(p,chair=false){
     if(k<0)face.rotation.y=PI
     face.castShadow=face.receiveShadow=false
   }
-  pad.traverse(o=>{if(o.isMesh)o.castShadow=false})
+  formatCushion(pad,pad.userData.anim)
   if(!chair) {
     const filter=animate(portable(g,'cobalt'),'reward:sofaPillow:cobalt')
     filter.position.set(.804,.709,.073)
     filter.rotation.x=-.96
-    cushion(g,-.88,.89,.02,.571,fabric('#315d53'),-1)
-    cushion(g,-.53,.81,.212,.43,fabric('#dfab45'),1)
+    formatCushion(cushion(g,-.88,.89,.02,.571,fabric('#315d53'),-1),'pinePillow')
+    formatCushion(cushion(g,-.53,.81,.212,.43,fabric('#dfab45'),1),'sunPillow')
   }else {
     const plaid=paint('plaid',256,256,(a,w,h)=>{
       a.fillStyle='#be5e38';a.fillRect(0,0,w,h)
@@ -1387,7 +1386,7 @@ function faceClock(p){
     times(12,i=>a.fillText(i||12,Math.sin(i*PI/6)*198,-Math.cos(i*PI/6)*198+4))
     a.fillStyle='#774325';a.font='bold 23px Georgia'
     times(12,i=>a.fillText(String(i*5).padStart(2,'0'),Math.sin(i*PI/6)*243,-Math.cos(i*PI/6)*243+2))
-    a.font='italic 29px Georgia';a.fillText('Lac   ·   1908',0,104)
+    a.font='italic 25px Georgia';a.fillText('Lac   ·   1908',0,-86)
     a.strokeStyle='#896343';a.lineWidth=3
     for(const r of [157,292]){a.beginPath();a.arc(0,0,r,0,TAU);a.stroke()}
   })
@@ -1396,19 +1395,47 @@ function faceClock(p){
   ring(g,0,0,.07,.456,.034,brass)
   ring(g,0,0,.099,.43,.01,gold)
   ring(g,0,0,.069,.481,.008,gold)
-  for(const [key,len,w,z] of [['hour',.218,.031,.105],['minute',.337,.019,.123]]) {
+  for(const [key,len,w,z] of [['hour',.218,.035,.117],['minute',.337,.018,.14]]) {
     let a=animate(group(g,0,0,z),key)
     box(a,0,len*.41,0,w,len*1.17,.012,black,.005)
-    box(a,0,len*.9,0,w*1.65,w*1.65,.014,black,.004).rotation.z=PI/4
+    if(key==='hour'){
+      box(a,0,len*.83,0,w*1.59,w*1.59,.014,black,.004).rotation.z=PI/4
+      box(a,0,len*.83,.008,.024,.024,.004,brass,.002).rotation.z=PI/4
+    }else{
+      box(a,0,len*.468,.007,.0065,len*.717,.003,brass,.002)
+      disk(a,0,len*.896,0,.026,.015,black)
+      disk(a,0,len*.896,.01,.015,.006,gold)
+      disk(a,0,len*.896,.014,.008,.004,black)
+    }
   }
-  disk(g,0,0,.138,.041,.039,brass)
+  disk(g,0,0,.159,.041,.025,brass)
+  disk(g,0,0,.174,.022,.009,bronze)
+  box(g,0,0,.18,.029,.004,.004,black).rotation.z=.76
   disk(g,0,0,-.083,.326,.032,coal)
   disk(g,0,0,-.109,.112,.024,brass)
   disk(g,0,0,-.124,.059,.02,black,4).rotation.z=PI/4
   for(let i=0;i<6;i++)disk(g,.274*Math.cos(i*PI/3),.274*Math.sin(i*PI/3),-.109,.019,.019,gold)
-  const k=animate(keyPart(g,'crank'),'?wound')
-  k.position.z=-.26;k.rotation.x=-PI/2
-  const reward=animate(keyPart(g,'small'),'reward:timed:small');reward.position.set(0,-.498,.159)
+  // Заводной квадрат спереди. Рядом с часами всегда виден суточный счётчик.
+  const arbor=animate(group(g,0,-.139,.088),'arbor')
+  disk(arbor,0,0,0,.041,.009,brass)
+  disk(arbor,0,0,.005,.028,.006,coal)
+  disk(arbor,0,0,.009,.018,.006,tin,4).rotation.z=PI/4
+  animate(disk(arbor,0,0,.012,.02,.005,gold,4),'?wound')
+  box(g,0,-.51,0,.489,.194,.134,walnut,.036)
+  box(g,0,-.527,.071,.452,.143,.024,brass,.019)
+  box(g,0,-.527,.087,.424,.117,.012,coal,.01)
+  both(k=>{
+    disk(g,k*.19,-.527,.096,.008,.008,gold)
+    disk(g,0,-.527+k*.017,.099,.005,.007,gold)
+  })
+  times(4,i=>{
+    const digit=animate(panel(g,(i-1.5)*.072+(i<2?-.014:.014),-.527,.099,.068,.096,clockDigit(0)),'numeral')
+    digit.userData.index=i
+    digit.castShadow=digit.receiveShadow=false
+  })
+  const reward=animate(keyPart(g,'small'),'reward:timed:small')
+  reward.position.set(0,-.644,.149);reward.rotation.z=-PI/2;reward.scale.setScalar(.81)
+
   return g
 }
 function hearth(p) {
@@ -1516,8 +1543,9 @@ function desk(p) {
       }
     }
   })
-  plant(g,-.595,1,0,.62,ink)
-  times(3,i=>box(g,.452,1.039+i*.074,0,.526,.072,.336,[ink,'#a0472a',walnut][i],.01).rotation.y=.06*i)
+  movable(plant(g,-.595,1,0,.62,ink),'deskPlant','x',.341,'paper','Растение')
+  const stack=movable(group(g,.452,1.039,0),'deskBooks','x',-.283,'book','Книги')
+  times(3,i=>box(stack,0,i*.074,0,.526,.072,.336,[ink,'#a0472a',walnut][i],.01).rotation.y=.06*i)
   return g
 }
 function landscape(p,marine=false){
@@ -1616,11 +1644,29 @@ function entry(p,marine) {
 }
 function switchModel(p){
   const g=interactive(group(p),'toggle')
-  box(g,0,0,0,.301,.359,.05,cream,.019)
-  frame(g,0,0,.03,.285,.339,.019,.018,brass)
-  box(g,0,0,.029,.145,.207,.04,black,.012)
-  animate(box(g,0,0,.069,.122,.18,.065,'#f6d69d',.015),'toggle')
-  disk(g,0,.122,.041,.015,.013,live)
+  // Фарфоровая рукоятка на шарнире. Верхнее положение включает свет.
+  const enamel=makeMat('#fff0c4',.29,.08),ebony=makeMat('#34241c',.44,.15)
+  box(g,0,0,0,.365,.507,.064,walnut,.039)
+  box(g,0,0,.035,.339,.473,.043,brass,.031)
+  box(g,0,0,.054,.306,.443,.026,ebony,.024)
+  for(const z of [-1,1])for(const x of [-1,1]){
+    disk(g,x*.126,z*.191,.07,.012,.007,gold)
+    box(g,x*.126,z*.191,.075,.015,.003,.003,ebony).rotation.z=x*.78
+  }
+  disk(g,0,0,.074,.124,.026,bronze)
+  ring(g,0,0,.092,.111,.011,gold)
+  disk(g,0,0,.096,.092,.03,ebony)
+  box(g,0,0,.114,.068,.183,.015,'#110c09',.008)
+  box(g,0,.167,.072,.014,.047,.01,enamel,.003)
+  ring(g,0,-.17,.076,.022,.005,enamel)
+  const lever=animate(group(g,0,0,.127),'toggle')
+  orb(lever,0,0,0,.052,.054,.05,brass)
+  line(lever,[0,0,0],[0,0,.144],.031,gold,.024)
+  disk(lever,0,0,.115,.049,.025,bronze)
+  orb(lever,0,0,.168,.061,.061,.076,enamel)
+  const pilot=animate(disk(lever,0,0,.241,.033,.01,lit),'pilot')
+  pilot.castShadow=false
+  animate(haze(g,0,-.101,.283,.389,.39,'#ffb33d',.38),'pilotGlow')
   return g
 }
 function lifering(p) {
@@ -2052,8 +2098,9 @@ function house(scene,wall){
   place(hearth(west),.57,0,.027)
   place(faceClock(west),.57,2.567,.498)
   place(library(west),-1.531,0,.31)
-  books(west,-.072,1.476,.485,.553,.286)
-  plant(west,1.388,1.474,.442,.67,ink)
+  const manuals=movable(group(west,-.072,1.476,.485),'mantelBooks','x',.365,'book','Книги')
+  books(manuals,0,0,0,.553,.286)
+  movable(plant(west,1.388,1.474,.442,.67,ink),'mantelPlant','x',-.341,'paper','Растение')
   const couch=place(seating(scene),.292,0,-2.118)
   shadow(scene,.292,-2.133,3.696,1.74)
   const chair=place(seating(scene,true),-.903,.027,1.59,2.718)
@@ -2062,23 +2109,25 @@ function house(scene,wall){
   const pot=interactive(plant(scene,-1.859,.014,-2.092,1.54,'#b67e53'),'plant')
   pot.userData.clearFor=['window']
   couch.userData.clearFor=['window']
-  shadow(scene,-1.859,-2.092,1.28,1.22)
-  place(lamp(scene,'lamp'),2.098,0,-1.928).userData.clearFor=['window']
-  shadow(scene,2.098,-1.928,.994,.885)
-  animate(light(scene,2.098,1.74,-1.893,'#ffb255',4.74,3.42),'lampLight')
+  movable(pot,'plant','z',.57,'slide')
+  follows(pot,shadow(scene,-1.859,-2.092,1.28,1.22))
+  const floorLamp=movable(place(lamp(scene,'lamp'),2.098,0,-1.928),'lamp','z',.582)
+  floorLamp.userData.clearFor=['window']
+  follows(floorLamp,shadow(scene,2.098,-1.928,.994,.885),
+    animate(light(scene,2.098,1.74,-1.893,'#ffb255',4.74,3.42),'lampLight'))
   animate(light(scene,-1.81,.69,-.517,'#ff8b38',4.79,3.46),'fireLight')
   animate(light(scene,-1.719,2.166,-.614,'#ffc687',1.31,2.94),'fillLight')
   const coffee=group(scene,-.04,.046,-.139,-.086)
   coffee.userData.clearFor=['desk','door','shelf','fire','chair','sofa']
   table(coffee,1.76,1.054,.592)
   shadow(coffee,0,0,2.716,1.649,.009)
-  place(casket(coffee),-.041,.594,-.014,-.076)
-  shadow(coffee,0,0,1.064,.764,.598)
-  place(journal(coffee,'diary'),.561,.631,.166,.196)
-  const pencil=group(coffee,.79,.611,.15,.23)
+  const boxOnTable=movable(place(casket(coffee),-.041,.594,-.014,-.076),'chest','z',.199)
+  follows(boxOnTable,shadow(coffee,0,0,1.064,.764,.598))
+  movable(place(journal(coffee,'diary'),.561,.631,.166,.09),'diary','z',-.389,'book')
+  const pencil=movable(group(coffee,.808,.611,.15,.131),'pencil','z',-.454,'tap','Карандаш')
   line(pencil,[0,0,-.153],[0,0,.126],.014,'#df8a34')
   line(pencil,[0,0,.126],[0,0,.174],.014,'#d7ad75',.002)
-  place(mug(coffee),-.619,.594,-.217)
+  movable(place(mug(coffee),-.619,.594,-.217),'cup','z',.509,'glass')
   place(entry(south,false),-.884,0,.031)
   place(switchModel(south),.254,1.422,.089)
   place(desk(east),.192,0,.512)
@@ -2091,11 +2140,12 @@ function house(scene,wall){
   })
   const console=group(south,1.698,0,.415)
   table(console,1.136,.59,.831)
-  plant(console,0,.832,0,.864,ink)
+  movable(plant(console,0,.832,0,.864,ink),'hallPlant','x',.345,'paper','Растение')
   for(let i=0;i<2;i++) {
     const shelf=group(south,1.698,1.928+i*.588,.174)
     box(shelf,0,0,0,1.27,.064,.338,oak,.012)
-    books(shelf,-.118,.036,.012,.906,.354)
+    const row=movable(group(shelf,-.118,.036,.012),'row'+i,'x',.213,'book','Книги')
+    books(row,0,0,0,.906,.354)
   }
 }
 function lighthouse(scene,wall) {
@@ -2107,16 +2157,17 @@ function lighthouse(scene,wall) {
   place(landscape(east,true),-.536,2.201,.114)
   const stand=group(east,-.382,0,.529)
   table(stand,2.06,.827,.826)
-  place(boat(stand),-.03,.828,0).userData.clearFor=['chart']
+  movable(place(boat(stand),-.03,.828,-.112),'boat','z',.251).userData.clearFor=['chart']
   place(wheel(west),-.757,2.294,.169)
   place(panelBox(west),1.478,1.927,.157)
   const base=group(west,-.427,0,.536)
   table(base,2.644,.924,.891)
-  place(radio(base),-.331,.894,-.081).userData.clearFor=['wheel']
-  place(lamp(base,'light',true),.824,.89,0)
-  animate(light(scene,-1.785,1.499,-.403,'#ffb955',3.331,3.441),'lampLight')
-  place(telescope(scene),1.58,0,-1.897,.44).userData.clearFor=['window','chart']
-  shadow(scene,1.58,-1.897,1.59,1.74)
+  movable(place(radio(base),-.331,.894,-.081),'radio','x',-.327).userData.clearFor=['wheel']
+  const lantern=movable(place(lamp(base,'light',true),.824,.89,0),'light','x',-.294)
+  follows(lantern,animate(light(scene,-1.785,1.499,-.403,'#ffb955',3.331,3.441),'lampLight'))
+  const tripod=movable(place(telescope(scene),1.58,0,-1.897,.44),'scope','x',-.457)
+  tripod.userData.clearFor=['window','chart']
+  follows(tripod,shadow(scene,1.58,-1.897,1.59,1.74))
   place(fresnel(scene),-.38,0,-.53,.61)
   shadow(scene,-.38,-.53,2.6,2.51,.02)
   animate(light(scene,-.244,1.624,.349,'#ffc076',6.859,5.478),'beaconLight')
@@ -2125,9 +2176,12 @@ function lighthouse(scene,wall) {
   surf.userData.clearFor=['locker','beacon','door']
   table(surf,1.63,.917,.775)
   shadow(surf,0,0,2.734,1.528,.014)
-  place(journal(surf,'log'),-.308,.814,.05,.124)
-  place(mug(surf),.443,.776,-.09)
-  for(let i=0;i<2;i++){let roll=cylinder(surf,-.042,.839+i*.024,-.328+i*.103,.053,1.182,cream);roll.rotation.z=PI/2}
+  movable(place(journal(surf,'log'),-.308,.814,.107,.124),'log','x',-.26,'book')
+  movable(place(mug(surf),.443,.776,-.02),'cup','z',.288,'glass')
+  for(let i=0;i<2;i++){
+    const roll=movable(cylinder(surf,-.042,.839+i*.004,-.36+i*.109,.053,1.182,cream),'roll'+i,'x',i?.231:-.161,'paper','Свиток')
+    roll.rotation.z=PI/2
+  }
   const ropes=group(north,-1.57,0,.533)
   box(ropes,0,.307,0,1.119,.614,.824,walnut,.02)
   both(k=>{box(ropes,.409*k,.309,0,.069,.654,.856,iron,.014);box(ropes,0,.309,.398*k,1.145,.052,.061,brass)})
@@ -2142,7 +2196,8 @@ function lighthouse(scene,wall) {
     times(6,j=>box(plaque,.247,.057-j*.044,.029,.223+random()*.071,.006,.003,'#755c3f'))
     disk(plaque,.26,.224,.036,.014,.032,brass)
   })
-  times(6,i=>{const r=ring(ropes,0,.652+i*.047,0,.324+i*.004,.036,'#c59b63',true);r.rotation.z=i*.008})
+  const coil=movable(group(ropes),'coil','x',.157,'cloth','Канат')
+  times(6,i=>{const r=ring(coil,0,.652+i*.047,0,.324+i*.004,.036,'#c59b63',true);r.rotation.z=i*.008})
 }
 function createRoom(index) {
   seed=487
@@ -2162,15 +2217,18 @@ function createRoom(index) {
   Object.assign(sun.shadow.camera,{left:-4.6,right:4.6,top:4.6,bottom:-4.6,near:.5,far:23})
   sun.shadow.bias=-.00032;sun.shadow.normalBias=.012;sun.shadow.radius=3.1
   const bounce=add(scene,new T.DirectionalLight(sea?'#ffdeae':'#ffedde',.856),3,5,4)
-  const targets={},dynamic=[],foreground=[]
+  const targets={},dynamic=[],foreground=[],padShadows={},loose=[]
   scene.traverse(o=>{
+    if(o.userData.shift)loose.push(o)
+    if(o.userData.padShadow)padShadows[o.userData.padShadow]=o
     if(o.userData.clearFor)foreground.push(o)
     if(o.userData.target)targets[o.userData.target]=o
     if(o.userData.anim)dynamic.push(o)
   })
   Object.values(targets).forEach(batch)
   wall.forEach(batch)
-  return {scene,wall,ceiling,targets,dynamic,sun,fill,bounce,sea,foreground}
+  const clockParts=dynamic.filter(o=>['hour','minute','numeral'].includes(o.userData.anim))
+  return {scene,wall,ceiling,targets,dynamic,sun,fill,bounce,sea,foreground,clockParts,padShadows,loose}
 }
 
 </script>
@@ -2668,9 +2726,9 @@ const framing = {
   shelf: [1.424,.1,1.82,3.05,.062,.047,1.452],
   fire: [1.171,.4,2.415,2.45,.131,.036,1.13],
   desk: [.77,.2,2.14,1.82,.362,.069,1.168],
-  door: [1.38,.13,2.246,3.24,.05,.041,1.493],
-  sofa: [.824,.05,3.23,1.99,.42,.08,1.72],
-  chair: [.734,.11,1.967,1.946,.474,-.089,1.47],
+  door: [1.38,.13,2.46,3.24,.05,.041,1.493],
+  sofa: [.665,.274,3.23,2.19,.47,.057,1.83],
+  chair: [.627,.235,1.967,2.15,.523,-.089,1.76],
   chest: [.31,0,.929,.914,.785,.17,.81],
   diary: [0,0,.485,.651,1.36,0,.17],
   log: [0,0,.485,.651,1.36,0,.17],
@@ -2691,14 +2749,15 @@ const instantTargets = new Set(['toggle','light','lamp'])
 function instant(id){
   if (!instantTargets.has(id)) return false
   $('hover').hidden=true
-  if (id==='toggle') toggleFlag('dark','switch')
-  else if (s.dark) fx.play('switch')
-  else toggleFlag('lampOff','switch')
+  if(id==='toggle'){
+    s.nightLamp=false
+    toggleFlag('dark','switch')
+  }else toggleFlag(s.dark?'nightLamp':'lampOff','switch')
   return true
 }
 function fixedFocus(id,src){
   const [y,z,w,h,angle,bearing,cut]=framing[id]
-  const at=src.localToWorld(V(0,y,z))
+  const at=src.localToWorld(V(id==='door'?.233:0,y,z))
   const forward=src.getWorldDirection(V())
   const azimuth=Math.atan2(forward.x,forward.z)
   const from=V(0,1.554,0)
@@ -2767,13 +2826,284 @@ function walkAroundBeacon(){
 }
 function part(o,name){o.userData.part=name;return o}
 function partAt(entry){
-  for(let a=entry.object;a && a!==model.item;a=a.parent){
+  for(let a=entry.object;a && a!==model?.item;a=a.parent){
     if(a.userData.part)return a.userData.part
     const anim=a.userData.anim
     if(anim?.startsWith('reward:'))return anim.split(':')[2]
     if(anim && !anim.startsWith('?')&&!anim.startsWith('!'))return anim
   }
   return ''
+}
+
+</script>
+<script>
+// Время отсчитывается от полуночи. Во время движения угол не ограничен одним оборотом.
+const dayMinutes=1440
+const inDay=value=>((value%dayMinutes)+dayMinutes)%dayMinutes
+function dialTime(){return (s.hours??12)*60+(s.minutes||0)}
+function clockDigit(n){
+  return cached('numeral'+n,()=>{
+    const t=paint('numeral'+n,110,156,(a,w,h)=>{
+      const paper=a.createLinearGradient(0,0,0,h)
+      paper.addColorStop(0,'#1b1009');paper.addColorStop(.48,'#493526')
+      paper.addColorStop(.5,'#2c2018');paper.addColorStop(1,'#21160f')
+      a.fillStyle=paper;a.fillRect(0,0,w,h)
+      a.fillStyle='#ffdfa0';a.textAlign='center';a.textBaseline='middle'
+      a.font='bold 124px Georgia, serif';a.fillText(n,w/2,h*.506,w*.9)
+    })
+    return flat('white',t)
+  })
+}
+function clockPart(node,total){
+  const key=node.userData.anim
+  if(key==='minute')node.rotation.z=-total*TAU/60
+  if(key==='hour')node.rotation.z=-total*TAU/720
+  if(key==='numeral'){
+    const n=inDay(Math.round(total))
+    const part=node.userData.index<2?Math.floor(n/60):n%60
+    node.material=clockDigit(node.userData.index%2?part%10:Math.floor(part/10))
+  }
+}
+function showTime(total){
+  for(const node of model.dynamic)clockPart(node,total)
+  invalidate()
+}
+function checkClock(){
+  if(!s.timed&&s.wound&&s.time&&dialTime()===17*60+40){
+    s.timed=true;commit('lock')
+  }
+}
+function applyTime(total){
+  const n=inDay(Math.round(total))
+  s.hours=Math.floor(n/60);s.minutes=n%60;s.clock24=true
+  showTime(n)
+  for(const node of world.clockParts)clockPart(node,n)
+  save();checkClock()
+}
+function setDial(x,y){
+  const radius=Math.hypot(x,y)
+  if(radius<.205||radius>.417)return
+  const tick=Math.round(Math.atan2(x,y)*12/TAU+12)%12
+  const next=radius>.303?s.hours*60+tick*5:(s.hours>=12?720:0)+tick*60+s.minutes
+  if(next!==dialTime())fx.play('tick')
+  applyTime(next)
+}
+function grabHand(xy){
+  if(!xy)return null
+  const r=Math.hypot(xy.x,xy.y)
+  if(r<.038||r>.426)return null
+  const angle=Math.atan2(xy.x,xy.y)
+  const distance=turn=>Math.abs(Math.atan2(Math.sin(angle-turn),Math.cos(angle-turn)))
+  const gap=distance(dialTime()*TAU/60)
+  const hourGap=distance(dialTime()*TAU/720)
+  // При перекрытии стрелок короткую берут ближе к оси, длинную за конец.
+  const minute=r>.222||(gap<.36&&gap+.043<hourGap)
+  const offset=angle-(minute?s.minutes*TAU/60:dialTime()*TAU/720)
+  const turns=Math.atan2(Math.sin(offset),Math.cos(offset))/TAU
+  let total=dialTime()
+  if(minute&&gap>.205)total+=turns*60
+  if(!minute&&hourGap>.37)total+=turns*720
+  return {minute,angle,total,tick:Math.round(dialTime()/5),moved:false,owner:model}
+}
+function moveHand(hand,xy){
+  if(hand.owner!==model||!xy||Math.hypot(xy.x,xy.y)<.029)return
+  const angle=Math.atan2(xy.x,xy.y),delta=angle-hand.angle
+  hand.angle=angle
+  hand.moved=true
+  hand.total+=Math.atan2(Math.sin(delta),Math.cos(delta))*(hand.minute?60:720)/TAU
+  const display=hand.minute?hand.total:Math.round((hand.total-s.minutes)/60)*60+s.minutes
+  showTime(display)
+  if(!hand.minute){
+    const hour=model.dynamic.find(o=>o.userData.anim==='hour')
+    hour.rotation.z=-hand.total*TAU/720
+  }
+  const tick=Math.round(display/5)
+  if(hand.tick!==tick){fx.play('tick');hand.tick=tick}
+}
+function dropHand(p,cancel=false){
+  const hand=p?.hand
+  if(!hand||hand.owner!==model)return
+  p.hand=null
+  if(!hand.moved)return
+  if(cancel)return showTime(dialTime())
+  let next=hand.minute?hand.total:Math.round((hand.total-s.minutes)/60)*60+s.minutes
+  // Небольшой допуск на краю деления, когда игрок выставляет время парома.
+  if(s.time&&s.wound&&!s.timed&&Math.abs(inDay(next)-(17*60+40))<1.45)next=17*60+40
+  applyTime(next)
+}
+
+</script>
+<script>
+// Места на ковре между сиденьями и журнальным столиком. Координаты в системе мебели.
+const cushions={
+ sofaPillow:[.774,1.016,-.181],chairPillow:[.018,.87,.12],
+ pinePillow:[-.888,.982,.15],sunPillow:[-.162,1.156,-.077]
+}
+function padOnFloor(key){return !!s.floor?.[key]}
+function floorCushion(key,on){
+  s.floor??={}
+  s.floor[key]=on
+  commit(on?'settle':'cloth')
+}
+function placePillow(obj,t){
+  const key=obj.userData.anim
+  const arc=Math.sin(PI*t),d=obj.drop||0
+  if(key==='sofaPillow'){
+    obj.position.set(.838-.748*t,.896+.064*arc,.054+.046*arc)
+    obj.rotation.set(-.19-.069*arc,.136-.246*t,-.138+.21*t+.091*arc)
+    const filter=world.dynamic.find(o=>o.userData.anim==='reward:sofaPillow:cobalt')
+    filter.visible=(t>.15||d>.27)&&!s.cobalt&&!s.glass
+  }else if(key==='chairPillow'){
+    const tip=-.186+1.695*t
+    const support=.116+.164*Math.abs(Math.cos(tip))+.0065*Math.abs(Math.sin(tip))
+    obj.position.set(.107-.102*t,.612+support+.047*arc,.042+.204*t+.053*arc)
+    obj.rotation.set(tip,.116-.2*t,-.085+.085*t)
+  }else if(key==='pinePillow'){
+    obj.position.set(-.88+.20*t,.91+.054*arc,.022-.012*t)
+    obj.rotation.set(-.19-.066*arc,-.165+.21*t,.16-.19*t)
+  }else{
+    obj.position.set(-.53+.235*t,.826+.035*arc,.221+.094*t)
+    obj.rotation.set(-.19-.235*t,.22-.34*t,-.16+.334*t)
+  }
+  obj.scale.y=1+.026*arc;obj.scale.z=1-.065*arc
+  const floor=key==='chairPillow'?.013:.04
+  if(d>0){
+    // Сначала ткань проходит над кромкой сиденья, затем опускается с ускорением.
+    const [x,z,turn]=cushions[key]
+    const across=1-(1-d)**2,fall=cap((d-.365)/.51,0,1)
+    const land=cap((d-.875)/.125,0,1),spring=Math.sin(PI*land)
+    const flat=cap(d/.89,0,1),base=floor+.124
+    obj.position.x+=(x-obj.position.x)*across
+    obj.position.z+=(z-obj.position.z)*across
+    obj.position.y+=(base-obj.position.y)*fall*fall+.137*Math.sin(PI*Math.min(1,d/.875))+.025*spring
+    obj.rotation.x+=((key==='chairPillow'?1:-1)*PI/2-obj.rotation.x)*flat
+    obj.rotation.z+=(turn-obj.rotation.z)*flat;obj.rotation.y*=1-flat
+    const squeeze=Math.max(0,1-Math.abs(d-.875)*19)
+    obj.scale.z=1-.155*squeeze
+    obj.scale.y=1+.053*squeeze;obj.scale.x=1+.044*squeeze
+  }else obj.scale.x=1
+  const shadow=world.padShadows[key]
+  shadow.visible=d>.48
+  if(shadow.visible){
+    shadow.position.set(obj.position.x,floor+.002,obj.position.z)
+    shadow.material.opacity=.58*cap(1-(obj.position.y-floor-.124)*1.95,0,1)
+  }
+}
+function formatCushion(o,key){
+  animate(o,key);o.userData.travel=0;o.drop=0
+  o.traverse(child=>{if(child.isMesh)child.castShadow=false})
+  const spot=shadow(o.parent,0,0,key==='sunPillow'?.742:.904,key==='sunPillow'?.698:.86)
+  spot.material=spot.material.clone()
+  spot.userData.padShadow=key;spot.visible=false
+  spot.castShadow=spot.receiveShadow=false
+  spot.raycast=()=>{}
+}
+function holdCushion(p,x,y){
+  const r=p.pull,dy=y-p.sy,dx=x-p.sx
+  const down=dy>0&&dy>Math.abs(dx)*.84
+  const extra=r.key==='chairPillow'&&!r.opened?54:0
+  if(r.fallen||r.throwing||down&&dy>extra+6){
+    r.throwing=true
+    const distance=cap(Math.min(screenW,screenH)*.34,88,154)
+    const portion=r.fallen?1+dy/distance:(dy-extra)/distance
+    if(!r.gripped){r.gripped=true;fx.play('cloth')}
+    motions.delete(r.obj.userData)
+    r.obj.drop=cap(portion,0,.99)
+    placePillow(r.obj,r.obj.userData.travel)
+    r.changed=r.fallen?portion<.73:portion>.285
+    invalidate()
+    return true
+  }
+  return false
+}
+
+// Для каждой вещи оставляем на столе или полу свой отрезок без столкновений.
+// Направление движения на экране вычисляется заново при каждом захвате.
+function movable(o,id,axis,distance,sound='slide',label=''){
+  o.userData.dynamic=true
+  o.userData.shift={id,axis,distance,sound,label,start:o.position[axis],amount:0}
+  return o
+}
+function follows(o,...others){
+  const {axis}=o.userData.shift
+  o.companions=others.map(child=>({child,start:child.position[axis]}))
+}
+function placeLoose(o,amount){
+  const r=o.userData.shift
+  r.amount=amount
+  o.position[r.axis]=r.start+r.distance*amount
+  for(const {child,start} of o.companions||[])child.position[r.axis]=start+r.distance*amount
+  if(pins&&marks[r.id])new T.Box3().setFromObject(o).getCenter(marks[r.id].center)
+  renderer.shadowMap.needsUpdate=true
+  invalidate()
+}
+function restoreLoose(){
+  for(const o of world.loose)placeLoose(o,cap(s.placed?.[o.userData.shift.id]||0,0,1))
+}
+function looseParent(entry){
+  for(let o=entry?.object;o;o=o.parent)if(o.userData.shift)return o
+}
+function gripLoose(touch){
+  if(current&&(!model.fixed||magnify>1||model.vista))return
+  const obj=looseParent(touch?.entry)
+  if(!obj||model?.item===obj)return
+  const r=obj.userData.shift
+  const pt=touch.entry.point.clone()
+  const a=pt.clone().project(camera)
+  const local=obj.parent.worldToLocal(pt)
+  local[r.axis]+=r.distance
+  const b=obj.parent.localToWorld(local).project(camera)
+  let dx=(b.x-a.x)*screenW/2,dy=(a.y-b.y)*screenH/2
+  // Даже при взгляде вдоль кромки стола жест остаётся достаточно длинным.
+  const length=Math.hypot(dx,dy)
+  if(length<3){dx=0;dy=r.distance>0?36:-36}
+  else if(length<35){dx*=35/length;dy*=35/length}
+  return {obj,dx,dy,from:r.amount}
+}
+function moveLoose(p,x,y){
+  const g=p.loose,r=g.obj.userData.shift
+  const dx=x-p.sx,dy=y-p.sy
+  const projected=(dx*g.dx+dy*g.dy)/(g.dx*g.dx+g.dy*g.dy)
+  if(!g.active){
+    // Поперечный свайп сохраняет обзор комнаты. Удержание отдаёт приоритет предмету.
+    if(!current&&performance.now()-p.at<200&&
+        (Math.abs(projected)*Math.hypot(g.dx,g.dy)<Math.hypot(dx,dy)*.56||
+         (g.from===0&&projected<0)||(g.from===1&&projected>0))){
+      p.loose=null
+      return false
+    }
+    motions.delete(g.obj)
+    g.active=true
+    fx.play(r.sound)
+  }
+  placeLoose(g.obj,cap(g.from+projected,0,1))
+  return true
+}
+function endLoose(p,cancel=false){
+  const g=p?.loose
+  if(!g)return
+  p.loose=null
+  if(!g.active)return
+  const r=g.obj.userData.shift
+  let to=g.from
+  if(!cancel){
+    to=r.amount<.16?0:r.amount>.84?1:r.amount
+    s.placed??={}
+    s.placed[r.id]=to
+    save()
+  }
+  tween(g.obj,r,'amount',to,true,180)
+  if(!cancel&&r.sound==='slide')fx.play('settle')
+  invalidate()
+}
+
+function nudgeLoose(obj){
+  const r=obj.userData.shift
+  s.placed??={}
+  const to=s.placed[r.id]=s.placed[r.id]>.5?0:1
+  tween(obj,r,'amount',to,true,405)
+  fx.play(r.sound)
+  save();invalidate()
 }
 
 </script>
@@ -2785,7 +3115,7 @@ let yaw=.756,pitch=.477,zoom=1,spin=0,tilt=0,magnify=1,px=0
 let previousFocus=null
 let dirty=true,viewing=false,launch=0,lastFrame=0,marks={},screenW=0,screenH=0
 const ray=new T.Raycaster(), point=new T.Vector2(), pointers=new Map(), readyRooms=[]
-const standby=flat('#c77b32')
+const standby=flat('#c77b32'),pilotLight=flat('#ffe6a0')
 const mutedShade=makeMat('#a38e74',.81), glaze=makeMat('#8bcbd9',.18,.27), blazing=flat('#fff1ba')
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
 function invalidate(){dirty=true}
@@ -2820,6 +3150,8 @@ function initView() {
   },true)
   function cancel(e){
     dropHand(pointers.get(e.pointerId),true)
+    endLoose(pointers.get(e.pointerId),true)
+    cancelLever(pointers.get(e.pointerId))
     cancelPull(pointers.get(e.pointerId))
     pointers.delete(e.pointerId)
   }
@@ -2855,6 +3187,7 @@ function startView(index){
   resetCamera();resize()
   switchViewUI()
   setPins(false)
+  restoreLoose()
   refreshView()
   launch=performance.now()
 }
@@ -2945,7 +3278,7 @@ function inspect(id,returnTo=null) {
     add(scene,new T.HemisphereLight('#fff8e4','#dcc4b1',1.57))
     model={dynamic,item,extent,center,key,rim,mastZoom:0}
     spin=id==='boat'?.22:0
-    tilt=({cup:.695,boat:.19,plant:.3}[id]||.063)
+    tilt=({cup:.695,boat:.19,plant:.3,clock:0}[id]??.063)
   }
   magnify=1;px=0
   $('play').classList.add('detail')
@@ -2998,33 +3331,21 @@ function tween(object,target,prop,v,animated,duration=388){
 // Для жеста и для обычного касания у детали одни и те же крайние положения.
 const rails={
   drawer:['z',0,.571],midDrawer:['z',0,.574],lowDrawer:['z',0,.574],
-  sofaPillow:['x',.838,.09],chairPillow:['z',.042,.246]
-}
-function placePillow(obj,t){
-  const arc=Math.sin(PI*t)
-  if(obj.userData.anim==='sofaPillow'){
-    obj.position.set(.838-.748*t,.896+.064*arc,.054+.046*arc)
-    obj.rotation.set(-.19-.069*arc,.136-.246*t,-.138+.21*t+.091*arc)
-    const filter=world.dynamic.find(o=>o.userData.anim==='reward:sofaPillow:cobalt')
-    filter.visible=t>.12&&!s.cobalt&&!s.glass
-  }else{
-    // Подушка опирается на сиденье сначала ребром, затем всей обратной стороной.
-    const tip=-.186+1.695*t
-    const support=.116+.164*Math.abs(Math.cos(tip))+.0065*Math.abs(Math.sin(tip))
-    obj.position.set(.107-.102*t,.612+support+.047*arc,.042+.204*t+.053*arc)
-    obj.rotation.set(tip,.116-.2*t,-.085+.085*t)
-  }
-  obj.scale.y=1+.026*arc
-  obj.scale.z=1-.065*arc
+  sofaPillow:['x',.838,.09],chairPillow:['z',.042,.246],
+  pinePillow:['x',-.88,-.68],sunPillow:['x',-.53,-.295]
 }
 function extended(key){
   return key==='drawer'?!!s.openDesk&&!s.topShut:!!s[key]
 }
-function pullAt(x,y){
-  if(magnify>1||!['desk','chair','sofa'].includes(current))return
-  const touch=hit(x,y)
-  if(touch?.id!==current)return
+function pullAt(touch){
+  if(current&&(magnify>1||!['desk','chair','sofa','shelf'].includes(current)))return
+  if(current?touch?.id!==current:!['sofa','chair'].includes(touch?.id))return
   const key=partAt(touch.entry)
+  if(current==='shelf'&&key.startsWith('folio')){
+    const obj=world.dynamic.find(o=>o.userData.part===key)
+    const start=obj.userData.base,opened=s.volume===key
+    return {key:'volume',obj,opened,start,end:start+.122,axis:'z',offset:(obj.position.z-start)/.122,dx:0,dy:54}
+  }
   if(!Object.hasOwn(rails,key)||key==='drawer'&&!s.openDesk)return
   const [axis,start,end]=rails[key]
   let obj=touch.entry.object
@@ -3037,15 +3358,16 @@ function pullAt(x,y){
   const dx=(to.x-from.x)*screenW/2,dy=(from.y-to.y)*screenH/2
   const pillow=key.endsWith('Pillow')
   const offset=pillow?obj.userData.travel:(obj.position[axis]-start)/(end-start)
-  if(key==='chairPillow')return {key,obj,pillow,dx:0,dy:Math.max(76,screenW*.203),offset,opened:extended(key)}
-  return {key,obj,pillow,dx,dy,start,end,axis,offset,opened:extended(key)}
+  if(key==='chairPillow')return {key,obj,pillow,dx:0,dy:cap(screenW*.203,76,108),offset,fallen:padOnFloor(key),opened:extended(key)}
+  return {key,obj,pillow,dx,dy,start,end,axis,offset,fallen:padOnFloor(key),opened:extended(key)}
 }
 function pullMove(p,x,y) {
   const r=p.pull
+  if(r.pillow&&holdCushion(p,x,y))return
   const travel=((x-p.sx)*r.dx+(y-p.sy)*r.dy)/Math.max(1,r.dx*r.dx+r.dy*r.dy)
   const value=cap(r.offset+travel,0,1)
   if(!r.gripped&&Math.abs(value-r.offset)>.025){
-    r.gripped=true;fx.play(r.key.endsWith('Pillow')?'cloth':'slide')
+    r.gripped=true;fx.play(r.pillow?'cloth':r.key==='volume'?'book':'slide')
   }
   motions.delete(r.obj)
   if(r.pillow){
@@ -3062,12 +3384,14 @@ function cancelPull(p){
   if(p.moved)refreshView(true)
 }
 function animateObjects(list,detail,animated=false) {
-  const lamps=!s.dark&&!s.lampOff
+  const lamps=s.dark?s.nightLamp:!s.lampOff
   const tracks=s.wires||initialTracks
   const powered=s.fitted&&powerPath(tracks).path
   for(const o of list) {
     const key=o.userData.anim
-    if(key==='chairPillow'||key==='sofaPillow'){
+    if(Object.hasOwn(cushions,key)){
+      const drop=Number(padOnFloor(key))
+      tween(o.userData,o,'drop',drop,animated,Math.max(186,635*Math.sqrt(Math.abs(drop-o.drop))))
       const to=Number(extended(key)),distance=Math.abs(to-o.userData.travel)
       tween(o,o.userData,'travel',to,animated,Math.max(195,680*Math.sqrt(distance)))
       placePillow(o,o.userData.travel)
@@ -3084,9 +3408,10 @@ function animateObjects(list,detail,animated=false) {
     }else switch(key){
       case 'dark':o.visible=!!s.dark;break
       case 'course':o.visible=(s.course?.length||0)>o.userData.index;break
-      case 'minute':o.rotation.z=-(s.minutes||0)*PI/30;break
-      case 'hour':o.rotation.z=-((s.hours||12)+(s.minutes||0)/60)*PI/6;break
-      case 'toggle':tween(o,o.rotation,'x',s.dark?.33:-.33,animated,115);break
+      case 'minute':case 'hour':case 'numeral':clockPart(o,dialTime());break
+      case 'toggle':tween(o,o.rotation,'x',s.dark?.72:-.72,animated,138);break
+      case 'pilot':o.material=s.dark?pilotLight:brass;break
+      case 'pilotGlow':o.visible=!!s.dark;break
       case 'volume':tween(o,o.position,'z',o.userData.base+(s.volume===o.userData.part?.122:0),animated,230);break
       case 'bookSlide':{
         const i=o.userData.index
@@ -3122,7 +3447,7 @@ function animateObjects(list,detail,animated=false) {
       case 'lockerDoor':tween(o,o.rotation,'y',s.lockerOpen&&!s.lockerShut?-1.655:0,animated);break
       case 'lampShade':o.material=lamps?lit:mutedShade;break
       case 'lampGlow':o.visible=lamps;break
-      case 'lampLight':o.intensity=lamps?(chapter?3.31:4.54):0;break
+      case 'lampLight':tween(o,o,'intensity',lamps?(chapter?3.31:4.54):0,animated,220);break
       case 'band':{
         const at=o.userData.index
         const n=(s.filters||[1,2,0])[at]
@@ -3134,7 +3459,7 @@ function animateObjects(list,detail,animated=false) {
       }
       case 'beaconLight':o.intensity=s.lit?7.2:0;break
       case 'lens':o.material=s.lit?blazing:glaze;break
-      case 'fillLight':o.intensity=s.dark?.12:chapter?3.42:.45;break
+      case 'fillLight':tween(o,o,'intensity',s.dark?.12:chapter?3.42:.45,animated,220);break
       case 'flame':tween(o,draught,'value',s.embers?0:1,animated,582);break
       case 'sconce':o.material=s.dark?mutedShade:lit;break
       case 'sconceGlow':o.visible=!s.dark;break
@@ -3160,11 +3485,12 @@ function animateObjects(list,detail,animated=false) {
 function refreshView(animated=false){
   if(!world)return
   const sheltered=!chapter&&s.curtainClosed
-  gloss.value=chapter?(s.dark?-.18:-.58):sheltered?.007:s.dark?.09:.96
-  world.sun.intensity=s.dark?.338:chapter?2.172:sheltered?.95:3.422
-  world.fill.intensity=s.dark?.79:chapter?1.51:sheltered?1.01:1.224
-  world.fill.color.set(s.dark?'#7798be':chapter?'#d1e8ff':'#fff4e3')
-  world.bounce.intensity=s.dark?.277:chapter?.826:.614
+  const fade=(object,prop,value)=>tween(object,object,prop,value,animated,255)
+  fade(gloss,'value',chapter?(s.dark?-.18:-.58):sheltered?.007:s.dark?.09:.96)
+  fade(world.sun,'intensity',s.dark?.338:chapter?2.172:sheltered?.95:3.422)
+  fade(world.fill,'intensity',s.dark?.79:chapter?1.51:sheltered?1.01:1.224)
+  world.fill.color.set(s.dark?'#b4a893':chapter?'#d1e8ff':'#fff4e3')
+  fade(world.bounce,'intensity',s.dark?.277:chapter?.826:.614)
   animateObjects(world.dynamic,false,animated)
   if(model){
     animateObjects(model.dynamic,true,animated)
@@ -3189,7 +3515,9 @@ function loop(ms) {
   for(let [o,m] of motions){
     const t=cap((ms-m.start)/m.duration,0,1)
     m.target[m.prop]=m.from+(m.v-m.from)*t*t*(3-2*t)
-    if(m.prop==='travel')placePillow(o,m.target.travel)
+    if(m.prop==='amount')placeLoose(o,m.target.amount)
+    else if(m.prop==='travel')placePillow(o,m.target.travel)
+    else if(m.prop==='drop')placePillow(m.target,o.travel)
     else if(o.isObject3D&&model?.fixed)renderer.shadowMap.needsUpdate=true
     if(t===1)motions.delete(o)
     dirty=true
@@ -3260,10 +3588,10 @@ function loop(ms) {
 function hit(x,y,tolerance=0) {
   let nearest=null
   const b=renderer.domElement.getBoundingClientRect()
-  if(!current&&tolerance&&shown(world.targets.toggle)){
+  if((!current||current==='door')&&tolerance&&shown(world.targets.toggle)){
     const pos=world.targets.toggle.localToWorld(V(0,0,.075)).project(camera)
     const dist=Math.hypot(x-b.left-(pos.x+1)*b.width/2,y-b.top-(1-pos.y)*b.height/2)
-    if(Math.abs(pos.z)<1&&dist<=(tolerance>5?22:12)){
+    if(Math.abs(pos.z)<1&&dist<=(tolerance>5?24:15)){
       point.set(pos.x,pos.y);ray.setFromCamera(point,camera)
       const visible=ray.intersectObjects(world.scene.children,true).find(r=>shown(r.object)&&r.object.material?.depthWrite)
       let parent=visible?.object
@@ -3291,6 +3619,7 @@ function hit(x,y,tolerance=0) {
       }
       while(o&&!o.userData.target)o=o.parent
       if(o)return {id:o.userData.target,entry}
+      if(looseParent(entry))return {entry}
       if(!nearest)nearest={entry}
       break
     }
@@ -3298,11 +3627,16 @@ function hit(x,y,tolerance=0) {
   return nearest
 }
 function gap(){const [a,b]=[...pointers.values()];return Math.max(4,Math.hypot(a.x-b.x,a.y-b.y))}
+function cancelLever(p){
+  if(!p?.lever)return
+  tween(p.lever,p.lever.rotation,'x',s.dark?.72:-.72,true,125)
+  p.lever=null;invalidate()
+}
 function dragStart(e) {
   if(e.button!==0||!$('shade').hidden)return
   const x=e.clientX,y=e.clientY
   launch=0
-  const dial=current==='clock'&&s.wound&&!s.timed&&side()==='front'&&dialPoint(x,y)
+  const dial=current==='clock'&&dialPoint(x,y)
   const hand=grabHand(dial)
   let tuner=null
   if(current==='radio'&&s.power&&!s.signal){
@@ -3312,26 +3646,39 @@ function dragStart(e) {
       tuner=tunerAt(at.x,at.y)
     }
   }
-  const collision=!current&&!inside?hit(x,y):null
-  const front=collision&&collision.entry.point.dot(orient(yaw,0,1))>.15
-  pointers.set(e.pointerId,{x,y,sx:x,sy:y,hand,tuner,stops:0,pull:pullAt(x,y),moved:false,sign:front?-1:1})
-  if(pointers.size>1)for(let p of pointers.values()){cancelPull(p);dropHand(p,true);p.moved=true;p.tuner=null}
+  const collision=(!current||current==='door')?hit(x,y,e.pointerType==='touch'?11:3):null
+  const lever=collision?.id==='toggle'?world.dynamic.find(o=>o.userData.anim==='toggle'):null
+  const front=!inside&&collision&&collision.entry.point.dot(orient(yaw,0,1))>.15
+  const contact=!lever&&(!current||model?.fixed)?hit(x,y):null
+  const pull=pullAt(contact)
+  const loose=!pull&&contact?gripLoose(contact):null
+  pointers.set(e.pointerId,{x,y,sx:x,sy:y,at:performance.now(),hand,lever,tuner,stops:0,pull,loose,moved:false,sign:front?-1:1})
+  if(pointers.size>1)for(let p of pointers.values()){endLoose(p,true);cancelLever(p);cancelPull(p);dropHand(p,true);p.moved=true;p.tuner=null}
   e.currentTarget.setPointerCapture(e.pointerId)
   $('hover').hidden=true
 }
 function scaleBy(factor){
-  if(current)magnify=cap(magnify*factor,model?.fixed?1:.68,2.5)
+  if(current)magnify=cap(magnify*factor,model?.fixed?1:.68,current==='clock'?1.25:2.5)
   else zoom=cap(zoom*factor,inside?.9:.81,inside?1.79:1.68)
   invalidate()
 }
 function drag(e) {
   const p=pointers.get(e.pointerId)
   if(!p){
-    if(!current&&e.pointerType==='mouse'&&viewing) {
+    if(current==='clock'&&e.pointerType==='mouse'){
+      const hand=grabHand(dialPoint(e.clientX,e.clientY))
+      e.currentTarget.style.cursor=hand?'grab':hit(e.clientX,e.clientY)?.entry?'pointer':'default'
+    }else if(!current&&e.pointerType==='mouse'&&viewing) {
       const o=hit(e.clientX,e.clientY)
-      const tip=$('hover');tip.hidden=!o?.id
-      e.currentTarget.style.cursor=o?.id?'pointer':'grab'
-      if(o?.id){tip.textContent=names[o.id];tip.style.left=cap(e.clientX+13,5,innerWidth-156)+'px';tip.style.top=(e.clientY+18)+'px'}
+      const loose=looseParent(o?.entry)
+      const label=loose?.userData.shift.label
+      const tip=$('hover');tip.hidden=!o?.id&&!label
+      e.currentTarget.style.cursor=loose?'grab':o?.id?'pointer':'grab'
+      if(!tip.hidden){
+        tip.textContent=label||(o.id==='toggle'?(s.dark?'Включить свет':'Выключить свет'):names[o.id])
+        tip.style.left=cap(e.clientX+13,5,innerWidth-156)+'px'
+        tip.style.top=cap(e.clientY+18,5,innerHeight-49)+'px'
+      }
     }
     return
   }
@@ -3340,14 +3687,24 @@ function drag(e) {
   if(!p.moved&&Math.hypot(x-p.sx,y-p.sy)<5)return
   const dx=x-p.x,dy=y-p.y,w=Math.min(screenW,750)
   p.x=x;p.y=y;p.moved=true
+  if(p.lever){
+    if(!p.pressing&&Math.abs(x-p.sx)>Math.abs(y-p.sy)*1.5)cancelLever(p)
+    else{
+      p.pressing=true
+      motions.delete(p.lever)
+      p.lever.rotation.x=cap((s.dark?.72:-.72)+(y-p.sy)/15,-.72,.72)
+      renderer.shadowMap.needsUpdate=true;invalidate();return
+    }
+  }
+  if(p.loose&&moveLoose(p,x,y))return
+  if(p.pull)return pullMove(p,x,y)
   if(current){
     if(p.tuner!==null){
       const step=Math.round((p.sy-y)/22)
       if(step!==p.stops){turnStation(p.tuner,step-p.stops);p.stops=step}
       return
     }
-    if(p.pull)return pullMove(p,x,y)
-    if(p.hand)return moveHand(p.hand,dialPoint(x,y))
+    if(current==='clock'){if(p.hand)moveHand(p.hand,dialPoint(x,y));return}
     if(model?.fixed){
       if(magnify>1){
         px-=dx*camera.top*2/screenH
@@ -3368,11 +3725,23 @@ function drag(e) {
 function dragEnd(e) {
   const p=pointers.get(e.pointerId)
   pointers.delete(e.pointerId)
+  if(p?.loose?.active)return endLoose(p)
+  if(p?.loose&&!p.moved&&p.loose.obj.userData.shift.label)return nudgeLoose(p.loose.obj)
+  if(p?.lever){
+    const dy=e.clientY-p.sy
+    if(!p.moved||Math.abs(dy)>7&&(dy>0)!==!!s.dark)return instant('toggle')
+    return cancelLever(p)
+  }
   if(p?.moved&&p.tuner!==null)return checkStation()
   if(p?.moved&&p.pull){
     const {key,changed}=p.pull
     if(!changed)return refreshView(true)
-    if(key.endsWith('Pillow'))return toggleFlag(key,'settle')
+    if(key==='volume'){
+      s.volume=p.pull.opened?'':p.pull.obj.userData.part
+      return commit('settle')
+    }
+    if(p.pull.throwing)return floorCushion(key,!p.pull.fallen)
+    if(p.pull.pillow)return toggleFlag(key,'settle')
     return openDrawer(key,true)
   }
   if(p?.moved&&p.hand){
@@ -3381,11 +3750,18 @@ function dragEnd(e) {
   }
   if(p?.moved&&current){recordVisibleClues();return}
   if(!p||p.moved||Math.hypot(e.clientX-p.sx,e.clientY-p.sy)>8)return
+  if(current==='clock'&&p.hand){
+    const at=dialPoint(e.clientX,e.clientY)
+    if(!at)return
+    if(Math.hypot(at.x,at.y+.139)<.054&&!s.wound&&s.items.includes('crank'))return useItem('crank')
+    return setDial(at.x,at.y)
+  }
   const o=hit(e.clientX,e.clientY,e.pointerType==='touch'?11:3)
+  if(!current&&p.pull?.fallen)return floorCushion(p.pull.key,false)
   if(!current){if(o?.id)inspect(o.id);else if(selected){selected='';updateUI()}return}
   if(o?.id&&o.id!==current)inspect(o.id,current)
   else if(o?.id)touchModel(o.entry)
-  else if(!model?.fixed||model?.bookRow)exitInspect()
+  else if(current!=='clock'&&(!model?.fixed||model?.bookRow))exitInspect()
 }
 
 // Проекция пальца на плоскость циферблата остаётся точной и за краем часов.
@@ -3393,7 +3769,7 @@ function dialPoint(x,y){
   const b=renderer.domElement.getBoundingClientRect()
   point.set((x-b.left)/b.width*2-1,1-(y-b.top)/b.height*2)
   ray.setFromCamera(point,camera)
-  const plane=new T.Plane(V(0,0,1),-.109).applyMatrix4(model.item.matrixWorld)
+  const plane=new T.Plane(V(0,0,1),-.14).applyMatrix4(model.item.matrixWorld)
   const intersect=ray.ray.intersectPlane(plane,V())
   return intersect&&model.item.worldToLocal(intersect)
 }
@@ -3433,8 +3809,8 @@ const tasks = [
     ['cobalt','Где дедушка читал? Поищи узор с ручки оправы.','Сдвинь светлую подушку на диване влево и забери янтарный фильтр.'],
     ['glass','Янтарному фильтру нужна ручка.','Перетащи янтарный фильтр на оправу в нижнем ряду или коснись их по очереди.'],
     ['time','Цветное стекло меняет то, что видно на просвет.','Коснись окна и выбери янтарное стекло внизу. Если закрыты шторы, раздвинь их касанием.'],
-    ['wound','У настенных часов две стороны.','Приблизь часы над камином и поверни циферблат от себя. На обратной стороне примени заводной ключ.'],
-    ['timed','На циферблате нужно выставить время последнего парома.','Коснись цифры 5 для часов и внешней риски у 8 для минут. Можно вести стрелки пальцем. Замок откроется в 5:40.'],
+    ['wound','Часам нужен завод. Взгляни на гнездо под стрелками.','Открой часы над камином и коснись заводного ключа внизу.'],
+    ['timed','На циферблате нужно выставить время последнего парома.','Крути длинную стрелку. Полный круг меняет время на час. На табло под циферблатом должно быть 17:40.'],
     ['small','Внутри часов что-то звякнуло.','Забери маленький ключ из часов.'],
     ['library','Знак на маленьком ключе указывает на место, где хранят книги.','Осмотри библиотеку рядом с камином и нажми на маленький ключ в инвентаре.'],
     ['poem','Цветные книги созвучны пейзажу на стене.','Найди картину у бюро. Поверни её обратной стороной и прочти надпись.'],
@@ -3675,9 +4051,11 @@ function help() {
   for(const [i,t] of [
     ['turn','Веди пальцем по комнате, чтобы повернуть её. Разведи два пальца для приближения.'],
     ['eye','Переключайся между макетом и видом изнутри. Лупа покажет, что можно осмотреть.'],
-    ['cube','Нажимай прямо на выключатели, книжные корешки, ручки и находки. Взятые в руки вещи можно переворачивать. Два пальца приближают детали.'],
+    ['cube','Коснись рычажка у двери или потяни его вверх или вниз. Книги и ящики можно вытягивать за корешки и ручки. Взятые в руки вещи можно переворачивать. Два пальца приближают детали.'],
+    ['turn','Вещи на столах можно сдвигать. Если поворачивается комната, задержи палец на предмете и потяни. Подушку потяни вниз, чтобы бросить на пол. Коснись её, чтобы вернуть.'],
     ['eye','В окне коснись ткани, чтобы раздвинуть шторы. Проведи по стеклу, чтобы рассмотреть берег.'],
     ['rooms','Перетащи находку на другую в нижнем ряду или на предмет в комнате. Можно и наоборот — приблизь предмет и коснись нужной вещи внизу. Дважды коснись находки в обзоре, чтобы повернуть её в руках.'],
+    ['turn','Часы заводятся спереди. Веди длинную стрелку за кончик с золотым кольцом. На клавиатуре ← и → меняют минуты, ↑ и ↓ меняют часы.'],
     ['book','Здесь хранятся прочитанные записки и найденные улики.'],
     ['bulb','На старте есть один ключ для подсказки. Игра сохраняется в этом браузере.']
   ]){const a=para(p,t,'how');a.insertAdjacentHTML('afterbegin',icon(i))}
@@ -3725,7 +4103,10 @@ function enter(i) {
   motions.clear();pointers.clear()
   closeDialog()
   $('home').hidden=true;$('play').hidden=false;$('toast').hidden=true
-  chapter=i;s=data.progress[i];data.active=i;data.started=true;save()
+  chapter=i;s=data.progress[i]
+  // До появления суточной шкалы решённая загадка хранила только 5:40.
+  if(!i&&!s.clock24&&s.timed&&s.hours===5){s.hours=17;s.clock24=true}
+  data.active=i;data.started=true;save()
   selected='';$('notes').classList.remove('new')
   fx.location(i,rooms[i].weather)
   try{startView(i)}
@@ -3887,7 +4268,7 @@ function useItem(id){
     return
   }
   const [target,flag]=fittings[id]
-  if(current!==target||id==='fuse'&&!s.cover||id==='crank'&&side()!=='back')return wrong()
+  if(current!==target||id==='fuse'&&!s.cover)return wrong()
   if(id==='tool'){
     selected=selected==='tool'?'':'tool'
     fx.play('lift');updateUI();return
@@ -3901,7 +4282,11 @@ function useItem(id){
   }
   commit(id==='glass'||id==='lens'?'glass':id==='crank'?'wind':'lock')
   if(id==='small')inspectBooks(true)
-  if(id==='crank')checkClock()
+  if(id==='crank'){
+    const arbor=model.dynamic.find(o=>o.userData.anim==='arbor')
+    tween(arbor,arbor.rotation,'z',TAU,true,538)
+    checkClock()
+  }
 }
 function read(id,title,txt){note(id,title,txt,true);updateUI()}
 function toggleFlag(flag,sound){s[flag]=!s[flag];commit(sound)}
@@ -3973,17 +4358,17 @@ function touchModel(entry){
       if(y<1.32&&Math.abs(x)<.81)return toggleFlag('embers','wood')
       return
     case 'chair':case 'sofa':
-      if(tag===current+'Pillow')return toggleFlag(current+'Pillow','cloth')
-      if(current==='sofa'&&s.sofaPillow&&!s.glass&&!s.cobalt&&(tag==='cobalt'||Math.hypot(x-.804,y-.709)<.196))return take('cobalt')
+      if(Object.hasOwn(cushions,tag))return padOnFloor(tag)?floorCushion(tag,false):toggleFlag(tag,'cloth')
+      if(current==='sofa'&&(s.sofaPillow||padOnFloor('sofaPillow'))&&!s.glass&&!s.cobalt&&(tag==='cobalt'||Math.hypot(x-.804,y-.709)<.196))return take('cobalt')
       return
     case 'door':
       if(s.unlocked)return finish()
       if(!chapter&&s.bolted)return trailPuzzle()
       return wrong()
     case 'clock':
-      if(s.timed&&side()==='front'&&!s.small&&(tag==='small'||y<-.34))return take('small')
-      if(!s.wound||side()!=='front'||Math.hypot(x,y)>.435)return flip()
-      if(!s.timed)setDial(x,y)
+      if(s.timed&&!s.small&&tag==='small')return take('small')
+      if(tag==='arbor'&&!s.wound&&s.items.includes('crank'))return useItem('crank')
+      setDial(x,y)
       return
     case 'photo':
       if(side()==='back')return read('poem','Оборот картины',bookVerse)
@@ -4087,72 +4472,6 @@ function pressSpine(i){
   s.bookOrder=[]
   if(correct&&s.poem){s.books=true;commit('wood')}
   else commit('wrong')
-}
-function checkClock(){
-  if(!s.timed&&s.wound&&s.time&&s.hours===5&&s.minutes===40){
-    s.timed=true;commit('lock')
-  }
-}
-// Время отсчитываем в минутах. Во время жеста угол не обрывается на границе 59 → 00.
-function dialTime(){return (s.hours%12)*60+s.minutes}
-function showTime(total){
-  for(const node of model.dynamic){
-    if(node.userData.anim==='minute')node.rotation.z=-total*TAU/60
-    if(node.userData.anim==='hour')node.rotation.z=-total*TAU/720
-  }
-  invalidate()
-}
-function applyTime(total){
-  const n=((Math.round(total/5)*5)%720+720)%720
-  s.hours=Math.floor(n/60)||12;s.minutes=n%60
-  showTime(n);save();checkClock()
-}
-function setDial(x,y){
-  const radius=Math.hypot(x,y)
-  if(radius<.06)return checkClock()
-  const tick=Math.round(Math.atan2(x,y)*12/TAU+12)%12
-  const next=radius>.303?(s.hours%12)*60+tick*5:tick*60+s.minutes
-  if(next!==dialTime())fx.play('tick')
-  applyTime(next)
-}
-function grabHand(xy){
-  if(!xy)return null
-  const r=Math.hypot(xy.x,xy.y)
-  if(r<.055||r>.412)return null
-  const angle=Math.atan2(xy.x,xy.y)
-  // Середину длинной стрелки также можно захватить, если стрелки не перекрылись.
-  const distance=turn=>Math.abs(Math.atan2(Math.sin(angle-turn),Math.cos(angle-turn)))
-  const gap=distance(dialTime()*TAU/60)
-  const minute=r>.233||(gap<.23&&gap+.043<distance(dialTime()*TAU/720))
-  const atDial=angle/TAU
-  // Допускаем небольшой промах при захвате кончика длинной стрелки.
-  let start=(s.hours%12)*60+((atDial+1)%1)*60
-  if(gap<.19)start=dialTime()
-  else if(Math.abs(start-dialTime())>54)start+=start>dialTime()?-60:60
-  return {minute,angle,total:minute?start:dialTime(),tick:Math.round(dialTime()/5),moved:false,owner:model}
-}
-function moveHand(hand,xy){
-  if(hand.owner!==model||!xy||Math.hypot(xy.x,xy.y)<.045)return
-  const angle=Math.atan2(xy.x,xy.y),delta=angle-hand.angle
-  hand.angle=angle
-  hand.moved=true
-  if(hand.minute){
-    hand.total+=Math.atan2(Math.sin(delta),Math.cos(delta))*60/TAU
-    showTime(hand.total)
-  }else{
-    hand.total=Math.round(angle*12/TAU)*60+s.minutes
-    showTime(hand.total)
-  }
-  const tick=Math.round(hand.total/5)
-  if(hand.tick!==tick){fx.play('tick');hand.tick=tick}
-}
-function dropHand(p,cancel=false){
-  const hand=p?.hand
-  if(!hand||hand.owner!==model)return
-  p.hand=null
-  if(!hand.moved)return
-  if(cancel)showTime(dialTime())
-  else applyTime(hand.total)
 }
 // Четыре латунных рукоятки и пять индикаторов закреплены на штурвале.
 function pressHelm(x,y){
@@ -4307,6 +4626,14 @@ function boot(){
       else if(viewing)menu()
     }
     if(!viewing||!$('shade').hidden)return
+    if(current==='clock'&&e.key.startsWith('Arrow')){
+      e.preventDefault()
+      if(!pointers.size){
+        const delta={ArrowLeft:-1,ArrowRight:1,ArrowUp:60,ArrowDown:-60}[e.key]
+        if(delta){fx.play('tick');applyTime(dialTime()+delta)}
+      }
+      return
+    }
     if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
       const d=e.key==='ArrowLeft'?-1:1
       if(current){if(model?.fixed)return;spin-=PI/4*d}
