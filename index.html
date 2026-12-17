@@ -276,7 +276,7 @@ summary{padding:14px 0 6px;cursor:pointer;font-weight:700;color:var(--gold)}
 <meta name="apple-mobile-web-app-title" content="Hidden Rooms">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="robots" content="noindex,nofollow">
-<meta name="game-build" content="3054193a">
+<meta name="game-build" content="60c119e2">
 <link rel="manifest" href="./manifest.webmanifest">
 
 </head>
@@ -1642,31 +1642,43 @@ function entry(p,marine) {
   box(door,1.066,1.194,.196,.294,.041,.046,brass,.02)
   return g
 }
-function switchModel(p){
+// Тонкая настенная рамка, утопленный шов и цельная клавиша с коротким ходом.
+const rockerTilt=.076
+function switchModel(p,marine=false){
   const g=interactive(group(p),'toggle')
-  // Фарфоровая рукоятка на шарнире. Верхнее положение включает свет.
-  const enamel=makeMat('#fff0c4',.29,.08),ebony=makeMat('#34241c',.44,.15)
-  box(g,0,0,0,.365,.507,.064,walnut,.039)
-  box(g,0,0,.035,.339,.473,.043,brass,.031)
-  box(g,0,0,.054,.306,.443,.026,ebony,.024)
-  for(const z of [-1,1])for(const x of [-1,1]){
-    disk(g,x*.126,z*.191,.07,.012,.007,gold)
-    box(g,x*.126,z*.191,.075,.015,.003,.003,ebony).rotation.z=x*.78
-  }
-  disk(g,0,0,.074,.124,.026,bronze)
-  ring(g,0,0,.092,.111,.011,gold)
-  disk(g,0,0,.096,.092,.03,ebony)
-  box(g,0,0,.114,.068,.183,.015,'#110c09',.008)
-  box(g,0,.167,.072,.014,.047,.01,enamel,.003)
-  ring(g,0,-.17,.076,.022,.005,enamel)
-  const lever=animate(group(g,0,0,.127),'toggle')
-  orb(lever,0,0,0,.052,.054,.05,brass)
-  line(lever,[0,0,0],[0,0,.144],.031,gold,.024)
-  disk(lever,0,0,.115,.049,.025,bronze)
-  orb(lever,0,0,.168,.061,.061,.076,enamel)
-  const pilot=animate(disk(lever,0,0,.241,.033,.01,lit),'pilot')
-  pilot.castShadow=false
-  animate(haze(g,0,-.101,.283,.389,.39,'#ffb33d',.38),'pilotGlow')
+  const satin=paint('switchSatin',256,256,(a,w,h)=>{
+    const light=a.createLinearGradient(0,0,w*.58,h)
+    for(const [at,value] of [[0,230],[.22,255],[.48,239],[.81,211],[1,225]])
+      light.addColorStop(at,'rgb('+[value,value,value].join()+')')
+    a.fillStyle=light;a.fillRect(0,0,w,h)
+    for(let i=0;i<h;i++){
+      const trace=Math.abs(Math.sin((i+1)*81.423)*9836.528)%1
+      a.fillStyle='rgba(55,45,38,'+(.004+.024*trace)+')'
+      a.fillRect(0,i,w,1)
+    }
+  })
+  const bezel=makeMat(marine?'#d3c7ac':'#dfbb88',.34,.38,satin)
+  const key=makeMat(marine?'#373a39':'#eae2d8',.415,.095,satin)
+  const inset=makeMat(marine?'#171a1a':'#473d33',.68)
+  box(g,0,0,.005,.224,.224,.012,inset,.006)
+  box(g,0,0,.012,.239,.239,.021,bezel,.01)
+  box(g,0,0,.021,.214,.214,.009,inset,.004)
+  const rocker=animate(group(g,0,0,.029),'toggle')
+  box(rocker,0,0,0,.205,.205,.021,key,.008)
+  // Матовый световод на нижней кромке виден в темноте.
+  const pilot=animate(box(rocker,0,-.065,.009,.054,.0075,.005,lit,.0025),'pilot')
+  pilot.castShadow=pilot.receiveShadow=false
+  const diffuser=paint('switchDiffuser',156,84,(a,w,h)=>{
+    const image=a.createImageData(w,h)
+    for(let i=0;i<w*h;i++){
+      const x=Math.max(0,Math.abs(i%w-w/2)-24),y=Math.floor(i/w)-h/2
+      const d=x*x+y*y
+      image.data.set([255,255,255,155*Math.exp(-d/82)+66*Math.exp(-d/444)],i*4)
+    }
+    a.putImageData(image,0,0)
+  })
+  const glow=flat(marine?'#ffe7c0':'#ffb44d',diffuser,{transparent:true,opacity:.38,depthWrite:false,blending:T.AdditiveBlending})
+  animate(panel(rocker,0,-.065,.012,.156,.084,glow),'pilotGlow').raycast=()=>{}
   return g
 }
 function lifering(p) {
@@ -2129,7 +2141,7 @@ function house(scene,wall){
   line(pencil,[0,0,.126],[0,0,.174],.014,'#d7ad75',.002)
   movable(place(mug(coffee),-.619,.594,-.217),'cup','z',.509,'glass')
   place(entry(south,false),-.884,0,.031)
-  place(switchModel(south),.254,1.422,.089)
+  place(switchModel(south),.207,1.284,.002)
   place(desk(east),.192,0,.512)
   place(landscape(east),.192,2.123,.091)
   both(k=>{
@@ -2151,7 +2163,7 @@ function house(scene,wall){
 function lighthouse(scene,wall) {
   const [north,west,south,east]=wall
   place(entry(south,true),-.871,0,.083)
-  place(switchModel(south),.235,1.451,.112)
+  place(switchModel(south,true),.22,1.309,.002)
   place(locker(south),1.655,0,.372)
   place(lifering(east),1.414,2.012,.186)
   place(landscape(east,true),-.536,2.201,.114)
@@ -3115,7 +3127,7 @@ let yaw=.756,pitch=.477,zoom=1,spin=0,tilt=0,magnify=1,px=0
 let previousFocus=null
 let dirty=true,viewing=false,launch=0,lastFrame=0,marks={},screenW=0,screenH=0
 const ray=new T.Raycaster(), point=new T.Vector2(), pointers=new Map(), readyRooms=[]
-const standby=flat('#c77b32'),pilotLight=flat('#ffe6a0')
+const standby=flat('#c77b32'),pilotLight=flat('#ffe3a2'),pilotPearl=flat('#fff1d2'),pilotDim=makeMat('#635041',.53,.1),pilotSteel=makeMat('#c3bcab',.45,.14)
 const mutedShade=makeMat('#a38e74',.81), glaze=makeMat('#8bcbd9',.18,.27), blazing=flat('#fff1ba')
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
 function invalidate(){dirty=true}
@@ -3151,7 +3163,7 @@ function initView() {
   function cancel(e){
     dropHand(pointers.get(e.pointerId),true)
     endLoose(pointers.get(e.pointerId),true)
-    cancelLever(pointers.get(e.pointerId))
+    cancelRocker(pointers.get(e.pointerId))
     cancelPull(pointers.get(e.pointerId))
     pointers.delete(e.pointerId)
   }
@@ -3409,8 +3421,8 @@ function animateObjects(list,detail,animated=false) {
       case 'dark':o.visible=!!s.dark;break
       case 'course':o.visible=(s.course?.length||0)>o.userData.index;break
       case 'minute':case 'hour':case 'numeral':clockPart(o,dialTime());break
-      case 'toggle':tween(o,o.rotation,'x',s.dark?.72:-.72,animated,138);break
-      case 'pilot':o.material=s.dark?pilotLight:brass;break
+      case 'toggle':tween(o,o.rotation,'x',s.dark?rockerTilt:-rockerTilt,animated,138);break
+      case 'pilot':o.material=chapter?(s.dark?pilotPearl:pilotSteel):(s.dark?pilotLight:pilotDim);break
       case 'pilotGlow':o.visible=!!s.dark;break
       case 'volume':tween(o,o.position,'z',o.userData.base+(s.volume===o.userData.part?.122:0),animated,230);break
       case 'bookSlide':{
@@ -3589,7 +3601,7 @@ function hit(x,y,tolerance=0) {
   let nearest=null
   const b=renderer.domElement.getBoundingClientRect()
   if((!current||current==='door')&&tolerance&&shown(world.targets.toggle)){
-    const pos=world.targets.toggle.localToWorld(V(0,0,.075)).project(camera)
+    const pos=world.targets.toggle.localToWorld(V(0,0,.04)).project(camera)
     const dist=Math.hypot(x-b.left-(pos.x+1)*b.width/2,y-b.top-(1-pos.y)*b.height/2)
     if(Math.abs(pos.z)<1&&dist<=(tolerance>5?24:15)){
       point.set(pos.x,pos.y);ray.setFromCamera(point,camera)
@@ -3627,10 +3639,10 @@ function hit(x,y,tolerance=0) {
   return nearest
 }
 function gap(){const [a,b]=[...pointers.values()];return Math.max(4,Math.hypot(a.x-b.x,a.y-b.y))}
-function cancelLever(p){
-  if(!p?.lever)return
-  tween(p.lever,p.lever.rotation,'x',s.dark?.72:-.72,true,125)
-  p.lever=null;invalidate()
+function cancelRocker(p){
+  if(!p?.rocker)return
+  tween(p.rocker,p.rocker.rotation,'x',s.dark?rockerTilt:-rockerTilt,true,125)
+  p.rocker=null;invalidate()
 }
 function dragStart(e) {
   if(e.button!==0||!$('shade').hidden)return
@@ -3647,13 +3659,13 @@ function dragStart(e) {
     }
   }
   const collision=(!current||current==='door')?hit(x,y,e.pointerType==='touch'?11:3):null
-  const lever=collision?.id==='toggle'?world.dynamic.find(o=>o.userData.anim==='toggle'):null
+  const rocker=collision?.id==='toggle'?world.dynamic.find(o=>o.userData.anim==='toggle'):null
   const front=!inside&&collision&&collision.entry.point.dot(orient(yaw,0,1))>.15
-  const contact=!lever&&(!current||model?.fixed)?hit(x,y):null
+  const contact=!rocker&&(!current||model?.fixed)?hit(x,y):null
   const pull=pullAt(contact)
   const loose=!pull&&contact?gripLoose(contact):null
-  pointers.set(e.pointerId,{x,y,sx:x,sy:y,at:performance.now(),hand,lever,tuner,stops:0,pull,loose,moved:false,sign:front?-1:1})
-  if(pointers.size>1)for(let p of pointers.values()){endLoose(p,true);cancelLever(p);cancelPull(p);dropHand(p,true);p.moved=true;p.tuner=null}
+  pointers.set(e.pointerId,{x,y,sx:x,sy:y,at:performance.now(),hand,rocker,tuner,stops:0,pull,loose,moved:false,sign:front?-1:1})
+  if(pointers.size>1)for(let p of pointers.values()){endLoose(p,true);cancelRocker(p);cancelPull(p);dropHand(p,true);p.moved=true;p.tuner=null}
   e.currentTarget.setPointerCapture(e.pointerId)
   $('hover').hidden=true
 }
@@ -3687,12 +3699,12 @@ function drag(e) {
   if(!p.moved&&Math.hypot(x-p.sx,y-p.sy)<5)return
   const dx=x-p.x,dy=y-p.y,w=Math.min(screenW,750)
   p.x=x;p.y=y;p.moved=true
-  if(p.lever){
-    if(!p.pressing&&Math.abs(x-p.sx)>Math.abs(y-p.sy)*1.5)cancelLever(p)
+  if(p.rocker){
+    if(!p.pressing&&Math.abs(x-p.sx)>Math.abs(y-p.sy)*1.5)cancelRocker(p)
     else{
       p.pressing=true
-      motions.delete(p.lever)
-      p.lever.rotation.x=cap((s.dark?.72:-.72)+(y-p.sy)/15,-.72,.72)
+      motions.delete(p.rocker)
+      p.rocker.rotation.x=rockerTilt*cap((s.dark?1:-1)+(y-p.sy)/10,-1,1)
       renderer.shadowMap.needsUpdate=true;invalidate();return
     }
   }
@@ -3727,10 +3739,10 @@ function dragEnd(e) {
   pointers.delete(e.pointerId)
   if(p?.loose?.active)return endLoose(p)
   if(p?.loose&&!p.moved&&p.loose.obj.userData.shift.label)return nudgeLoose(p.loose.obj)
-  if(p?.lever){
+  if(p?.rocker){
     const dy=e.clientY-p.sy
     if(!p.moved||Math.abs(dy)>7&&(dy>0)!==!!s.dark)return instant('toggle')
-    return cancelLever(p)
+    return cancelRocker(p)
   }
   if(p?.moved&&p.tuner!==null)return checkStation()
   if(p?.moved&&p.pull){
@@ -4051,7 +4063,7 @@ function help() {
   for(const [i,t] of [
     ['turn','Веди пальцем по комнате, чтобы повернуть её. Разведи два пальца для приближения.'],
     ['eye','Переключайся между макетом и видом изнутри. Лупа покажет, что можно осмотреть.'],
-    ['cube','Коснись рычажка у двери или потяни его вверх или вниз. Книги и ящики можно вытягивать за корешки и ручки. Взятые в руки вещи можно переворачивать. Два пальца приближают детали.'],
+    ['cube','Коснись клавиши у двери или проведи по ней вверх либо вниз. Книги и ящики можно вытягивать за корешки и ручки. Взятые в руки вещи можно переворачивать. Два пальца приближают детали.'],
     ['turn','Вещи на столах можно сдвигать. Если поворачивается комната, задержи палец на предмете и потяни. Подушку потяни вниз, чтобы бросить на пол. Коснись её, чтобы вернуть.'],
     ['eye','В окне коснись ткани, чтобы раздвинуть шторы. Проведи по стеклу, чтобы рассмотреть берег.'],
     ['rooms','Перетащи находку на другую в нижнем ряду или на предмет в комнате. Можно и наоборот — приблизь предмет и коснись нужной вещи внизу. Дважды коснись находки в обзоре, чтобы повернуть её в руках.'],
