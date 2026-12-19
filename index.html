@@ -341,7 +341,7 @@ summary{padding:14px 0 6px;cursor:pointer;font-weight:700;color:var(--gold)}
 <meta name="apple-mobile-web-app-title" content="Hidden Rooms">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="robots" content="noindex,nofollow">
-<meta name="game-build" content="8d3348b0">
+<meta name="game-build" content="0ed8d3cd">
 <link rel="manifest" href="./manifest.webmanifest">
 
 </head>
@@ -4394,66 +4394,29 @@ function nudgeLoose(obj){
 
 </script>
 <script>
-// В макете ось вращения проходит через центр. По разные стороны от неё
-// одна и та же угловая скорость даёт противоположное смещение на экране.
-const roomPivot=1.554
+// Высоту и наклон задаёт режим просмотра. Свайп меняет только азимут.
+const roomPivot=1.554,overviewPitch=.464,insidePitch=.088
 function roomHeight(e,aspect){
   return Math.max(3.88*Math.cos(e)+8.15*Math.sin(e)+.66,8.68/aspect)
 }
-function grabRoom(x,y,point){
-  const rect=renderer.domElement.getBoundingClientRect()
+function grabRoom(){
   if(inside){
     const focus=screenH*camera.projectionMatrix.elements[5]/2
-    const cx=rect.left+screenW/2,cy=rect.top+screenH/2
-    return {focus,cx,cy}
+    const cx=renderer.domElement.getBoundingClientRect().left+screenW/2
+    return {start:yaw,cx,focus}
   }
-  const depth=point?point.x*Math.sin(yaw)+point.z*Math.cos(yaw):-2.8
-  const height=point?point.y-roomPivot:0
-  const aspect=screenW/screenH
-  const unit=screenH*zoom/roomHeight(pitch,aspect)
-  // Учитываем подгонку высоты кадра на широком экране.
-  const projectedY=e=>(depth*Math.sin(e)-height*Math.cos(e))*screenH*zoom/roomHeight(e,aspect)
-  const vertical=(projectedY(pitch+.002)-projectedY(pitch-.002))/.004
-  const horizontal=-depth*unit
-  const lateral=point?point.x*Math.cos(yaw)-point.z*Math.sin(yaw):0
-  const slope=lateral*unit*Math.sin(pitch)
-  const limit=Math.max(unit*1.65,Math.min(screenW,screenH)*.145)
-  return {
-    horizontal,slope,limit,
-    xRate:(horizontal<0?-1:1)/Math.max(Math.abs(horizontal),limit),
-    yRate:(vertical>0?1:-1)/Math.max(Math.abs(vertical),limit)
-  }
+  // На телефоне при исходном масштабе пол-экрана соответствует четверти оборота.
+  const span=Math.min(screenW,screenH*1.25,800)*zoom
+  return {start:yaw,rate:PI/span}
 }
-function turnRoom(p,dx,dy){
+function turnRoom(p){
   const g=p.orbit
   if(!g)return
-  if(!inside){
-    let turn=dx*g.xRate
-    // У боковой кромки дуга на экране почти вертикальна. На диагонали
-    // выбираем направление вдоль этой дуги, иначе угол уйдёт против жеста.
-    const dot=g.horizontal*dx+g.slope*dy
-    if(turn*dot<0)turn=dot/Math.max(g.limit*g.limit,g.horizontal**2+g.slope**2)
-    yaw+=turn
-    pitch=cap(pitch+dy*g.yRate,.196,1.15)
-    return
-  }
-  // Две соседние позиции пальца образуют лучи в системе камеры.
-  // Каждый шаг использует уже достигнутый угол, даже при упоре в ограничитель.
-  const du=dx/g.focus,dv=-dy/g.focus
-  const u=(p.x-g.cx)/g.focus,v=(g.cy-p.y)/g.focus
-  const u0=u-du,v0=v-dv
-  const depth=Math.cos(pitch)+v0*Math.sin(pitch)
-  const elevation=(v0*Math.cos(pitch)-Math.sin(pitch))/Math.hypot(u0,v0,1)
-  const sine=elevation*Math.sqrt(1+u*u/(1+v*v))
-  const next=cap(Math.atan(v)-Math.asin(cap(sine,-1,1)),-.824,.986)
-  const endDepth=Math.cos(next)+v*Math.sin(next)
-  // Прямо над головой и под ногами азимут луча неопределён. Плавно
-  // переходим к повороту по длине жеста без скачка на пол-оборота.
-  const mix=cap((Math.min(depth,endDepth)-.34)/.28,0,1)
-  const angle=Math.atan2(u,endDepth)-Math.atan2(u0,depth)
-  const limit=2.4*Math.hypot(du,dv)
-  yaw+=du+(cap(angle,-limit,limit)-du)*mix
-  pitch=cap(pitch+dv+(next-pitch-dv)*mix,-.824,.986)
+  // Считаем от начала касания. Наклон траектории, смена стены и глубина
+  // точки под пальцем не могут развернуть движение или поменять скорость.
+  const delta=g.rate!==undefined?(p.x-p.sx)*g.rate:
+    Math.atan((p.x-g.cx)/g.focus)-Math.atan((p.sx-g.cx)/g.focus)
+  yaw=g.start+delta
 }
 
 // У вещи в руках оси всегда привязаны к экрану, даже при взгляде со дна.
@@ -4512,11 +4475,7 @@ function frameHeld(ar,anim){
 // Раннее касание при входе останавливает наезд на уже показанном кадре.
 function stopApproach(){
   if(!launch)return
-  if(!current&&!inside&&camera.isOrthographicCamera&&camera.top>1){
-    const z=V(0,0,1).applyQuaternion(camera.quaternion)
-    yaw=Math.atan2(z.x,z.z)
-    zoom=cap(roomHeight(pitch,screenW/screenH)/(camera.top*2),.78,1.68)
-  }else if(current&&!model?.fixed&&current!=='clock'&&camera.isOrthographicCamera&&lastFrame>=launch){
+  if(current&&!model?.fixed&&current!=='clock'&&camera.isOrthographicCamera&&lastFrame>=launch){
     magnify=cap(heldHeight(screenW/screenH)/(camera.top*2),.68,2.5)
   }
   launch=0
@@ -4528,7 +4487,7 @@ function stopApproach(){
 'use strict'
 const motions=new Map()
 let softRender,renderer, camera, world, model, inspection, current='',inside=false, pins=false
-let yaw=.756,pitch=.477,zoom=1,spin=0,tilt=0,magnify=1,px=0
+let yaw=.772,pitch=overviewPitch,zoom=1,spin=0,tilt=0,magnify=1,px=0
 let previousFocus=null
 let dirty=true,viewing=false,launch=0,lastFrame=0,marks={},screenW=0,screenH=0
 const ray=new T.Raycaster(), point=new T.Vector2(), pointers=new Map(), readyRooms=[]
@@ -4547,7 +4506,7 @@ function initView() {
   renderer.shadowMap.autoUpdate=false
   initOutlookGestures()
   const can=renderer.domElement
-  can.setAttribute('aria-label','Игровая сцена. Поверни её пальцем или мышью.')
+  can.setAttribute('aria-label','Игровая сцена. Потяни влево или вправо для поворота.')
   $('world').append(can)
   can.addEventListener('webglcontextrestored',()=>{
     renderer.shadowMap.needsUpdate=true
@@ -4602,7 +4561,7 @@ function startView(index){
   world=readyRooms[index] ||= createRoom(index)
   $('play').classList.toggle('maritime',!!index)
   $('play').style.setProperty('--vista','url("'+$(rooms[index].image).src+'")')
-  yaw=.772;pitch=.464;zoom=1;inside=false;current='';model=null
+  yaw=.772;pitch=overviewPitch;zoom=1;inside=false;current='';model=null
   $('play').classList.remove('detail','scenery','fixed')
   viewing=true
   resetCamera();resize()
@@ -4610,16 +4569,16 @@ function startView(index){
   setPins(false)
   restoreLoose()
   refreshView()
-  launch=performance.now()
+  launch=0
 }
 function switchViewUI(){
   $('play').classList.toggle('inside',inside)
   setIcon($('changeView'),inside?'cube':'eye',inside?'Макет комнаты':'Вид изнутри')
 }
 function toggleView(){
-  if(current)return
+  if(current||pointers.size)return
   inside=!inside
-  pitch=inside?.088:.464;zoom=1
+  pitch=inside?insidePitch:overviewPitch;zoom=1
   resetCamera();switchViewUI()
   refreshView()
 }
@@ -4991,7 +4950,7 @@ function loop(ms) {
     scene=inspection
     frameHeld(ar,anim)
   }else{
-    setWalls(yaw+anim*.243,inside)
+    setWalls(yaw,inside)
     if(inside){
       camera.aspect=ar
       camera.fov=cap(ar<.91?92:72,61,97)/zoom
@@ -4999,9 +4958,9 @@ function loop(ms) {
       camera.lookAt(camera.position.clone().sub(orient(yaw,pitch,2)))
     }else{
       const h=roomHeight(pitch,ar)
-      ortho(h*(1+anim*.28)/zoom,ar)
+      ortho(h/zoom,ar)
       const target=V(0,roomPivot,0)
-      camera.position.copy(orient(yaw+anim*.243,pitch,15)).add(target)
+      camera.position.copy(orient(yaw,pitch,15)).add(target)
       camera.lookAt(target)
     }
   }
@@ -5087,7 +5046,7 @@ function dragStart(e) {
   const collision=!pin&&(!current||current==='door')?hit(x,y,e.pointerType==='touch'?11:3):null
   const rocker=collision?.id==='toggle'?world.dynamic.find(o=>o.userData.anim==='toggle'):null
   const contact=current==='clock'?null:hit(x,y)
-  const orbit=!current?grabRoom(x,y,pin?marks[pin].center:contact?.entry.point):null
+  const orbit=current?null:grabRoom()
   const held=current&&!model.fixed&&current!=='clock'?grabHeld(contact):null
   const pull=!pin&&pullAt(contact)
   const loose=!pin&&!pull&&contact?gripLoose(contact):null
@@ -5166,7 +5125,7 @@ function drag(e) {
       if(model.mast){model.mast=false;tween(model,model,'mastZoom',0,true,244)}
       dragHeld(p)
     }
-  }else turnRoom(p,dx,dy)
+  }else turnRoom(p)
   invalidate()
 }
 function dragEnd(e) {
@@ -5683,7 +5642,7 @@ function hints(){
 function help() {
   const p=dialog('Как играть','Hidden Rooms Escape')
   for(const [i,t] of [
-    ['turn','Веди пальцем по комнате, чтобы повернуть её. Разведи два пальца для приближения.'],
+    ['turn','Веди пальцем влево или вправо, чтобы повернуть комнату. Разведи два пальца для приближения.'],
     ['eye','Переключайся между макетом и видом изнутри. Лупа покажет, что можно осмотреть.'],
     ['cube','Коснись клавиши у двери или проведи по ней вверх либо вниз. Книги и ящики можно вытягивать за корешки и ручки. Взятые в руки вещи можно переворачивать. Два пальца приближают детали.'],
     ['turn','Вещи на столах можно сдвигать. Если поворачивается комната, задержи палец на предмете и потяни. Подушку потяни вниз, чтобы бросить на пол. Коснись её, чтобы вернуть.'],
@@ -6287,6 +6246,7 @@ function boot(){
       }
       return
     }
+    if(pointers.size)return
     if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
       const d=e.key==='ArrowLeft'?-1:1
       if(current){if(model?.fixed)return;turnHeld(PI/4*d,0)}
@@ -6294,10 +6254,9 @@ function boot(){
       recordVisibleClues()
       invalidate()
     }
-    if(e.key==='ArrowUp'||e.key==='ArrowDown'){
-      const d=e.key==='ArrowDown'?1:-1
-      if(current){if(model?.fixed)return;turnHeld(0,.395*d)}
-      else pitch=cap(pitch+.13*d,.19,1.11)
+    if(current&&!model?.fixed&&(e.key==='ArrowUp'||e.key==='ArrowDown')){
+      turnHeld(0,e.key==='ArrowDown'?.395:-.395)
+      recordVisibleClues()
       invalidate()
     }
   })
