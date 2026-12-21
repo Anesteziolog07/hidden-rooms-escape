@@ -21,7 +21,7 @@ self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(storage)
     await cache.addAll(resources.map(url => new Request(url, {cache:'reload'})))
-    await getGame(cache, '0ed8d3cd')
+    await getGame(cache, 'bb1d4844')
     await self.skipWaiting()
   })())
 })
@@ -62,8 +62,10 @@ self.addEventListener('fetch', event => {
   if (request.mode === 'navigate' &&
       (url.pathname === root.pathname || url.pathname === root.pathname + 'index.html')) {
     event.respondWith(openGame(request))
-  } else if (resources.includes(url.href)) {
+  } else if (resources.includes(url.origin+url.pathname) &&
+             (!url.search || url.search==='?i=7d8d33ce89')) {
+    // У Safari адрес рисунка меняется, в автономном хранилище остаётся одна копия.
     event.respondWith(caches.open(storage).then(async cache =>
-      await cache.match(request) || fetch(request)))
+      await cache.match(url.origin+url.pathname) || fetch(request)))
   }
 })
