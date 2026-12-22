@@ -21,7 +21,7 @@ self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(storage)
     await cache.addAll(resources.map(url => new Request(url, {cache:'reload'})))
-    await getGame(cache, '423029bd')
+    await getGame(cache, '4c2bf932')
     await self.skipWaiting()
   })())
 })
@@ -34,6 +34,9 @@ async function openGame(request) {
   try {
     // При повторном запуске достаточно получить маленький файл с номером сборки.
     let version = new URL(request.url).searchParams.get('v')
+    // Проверка версии уже выполняется после запуска. При обычном открытии
+    // не задерживаем первый кадр из-за медленной сети или отсутствия связи.
+    if (!version && saved) return saved
     if (!version) {
       const controller = new AbortController()
       const timer = setTimeout(() => controller.abort(), 2600)
