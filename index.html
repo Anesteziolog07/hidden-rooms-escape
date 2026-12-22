@@ -46,7 +46,7 @@ html{background:#0b141a}
 <meta name="apple-mobile-web-app-title" content="Hidden Rooms">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="robots" content="noindex,nofollow">
-<meta name="game-build" content="30264ac3">
+<meta name="game-build" content="dd5b6d30">
 <link rel="manifest" href="./manifest.webmanifest?i=7d29e80f15">
 
 </head>
@@ -5986,12 +5986,18 @@ function makeMat(color,roughness=.76,metalness=0,map=null,more={}) {
 }
 const colorMat=c=>c.isMaterial?c:cached('m'+c,()=>makeMat(c))
 function flat(c,map=null,props={}){return new T.MeshBasicMaterial({color:c,map,...props})}
+// В большой автономной странице браузер может декодировать изображение
+// до загрузки view.js. Первое рисование уже запрошено при старте игры.
+function textureReady(texture){
+  texture.needsUpdate=true
+  if(typeof invalidate==='function')invalidate()
+}
 function photo(id) {
   return cached('photo'+id,()=>{
     const image=$(id), t=new T.Texture(image)
     t.colorSpace=T.SRGBColorSpace
     t.anisotropy=4
-    image.decode().then(()=>{t.needsUpdate=true;invalidate()})
+    image.decode().then(()=>textureReady(t))
     return t
   })
 }
@@ -6015,7 +6021,7 @@ function skin(id,repeatX=1,repeatY=1,vertical=false,offset=0){
     if(vertical)t.rotation=PI*.5
     t.anisotropy=4
     if(image.complete&&image.naturalWidth)t.needsUpdate=true
-    else image.addEventListener('load',()=>{t.needsUpdate=true;invalidate()},{once:true})
+    else image.addEventListener('load',()=>textureReady(t),{once:true})
     return t
   })
 }

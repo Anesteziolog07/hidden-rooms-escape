@@ -21,7 +21,7 @@ self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(storage)
     await cache.addAll(resources.map(url => new Request(url, {cache:'reload'})))
-    await getGame(cache, '30264ac3')
+    await getGame(cache, 'dd5b6d30')
     await self.skipWaiting()
   })())
 })
