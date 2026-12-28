@@ -1,6 +1,25 @@
 'use strict'
 const root = new URL('./', self.registration.scope)
 const storage = 'hidden-rooms-escape:' + root.pathname
+const chapter = new URL('bindery/index.html?chapter=99a0adfc754c',root).href
+let download
+// The large room is separate from the shell so the previous worker can still
+// update the shell without trying to decode both bundles into a single string.
+async function getChapter(cache) {
+  const saved = await cache.match(chapter)
+  if (saved) return saved
+  if (!download) download = (async () => {
+    const r = await fetch(chapter,{cache:'no-store'})
+    if (!r.ok || r.redirected) throw Error('Chapter unavailable')
+    const bytes = await r.arrayBuffer()
+    if (bytes.byteLength !== 50252640) throw Error('Chapter truncated')
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))
+    if (Array.from(digest,x=>x.toString(16).padStart(2,'0')).join('') !== '99a0adfc754c47d10326766a3ef8f64a3a41eb694044a4af60a4a3e4f9fd724e') throw Error('Wrong chapter')
+    await cache.put(chapter,new Response(bytes,{headers:{'Content-Type':'text/html; charset=utf-8'}}))
+  })().finally(()=>{download=null})
+  await download
+  return cache.match(chapter)
+}
 const resources = ['manifest.webmanifest','apple-touch-icon.png','icon-192.png','icon-512.png']
   .map(name => new URL(name, root).href)
 
@@ -21,7 +40,8 @@ self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(storage)
     await cache.addAll(resources.map(url => new Request(url, {cache:'reload'})))
-    await getGame(cache, '516fa6a9')
+    await getChapter(cache)
+    await getGame(cache, '187d5ed6')
     await self.skipWaiting()
   })())
 })
@@ -62,7 +82,9 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET') return
   const url = new URL(request.url)
   if (url.origin !== root.origin) return
-  if (request.mode === 'navigate' &&
+  if (url.href===chapter) {
+    event.respondWith(caches.open(storage).then(getChapter).catch(()=>fetch(request)))
+  } else if (request.mode === 'navigate' &&
       (url.pathname === root.pathname || url.pathname === root.pathname + 'index.html')) {
     event.respondWith(openGame(request))
   } else if (resources.includes(url.origin+url.pathname) &&
