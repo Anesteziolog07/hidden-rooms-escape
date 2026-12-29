@@ -46,7 +46,7 @@ html{background:#0d1d24}
 <meta name="apple-mobile-web-app-title" content="Hidden Rooms">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="robots" content="noindex,nofollow">
-<meta name="game-build" content="87511ea7">
+<meta name="game-build" content="9de6e0a0">
 <link rel="manifest" href="./manifest.webmanifest?i=7d29e80f15">
 
 <style>#station{
@@ -14258,7 +14258,7 @@ function roomZoom(value){return cap(value,inside?.9:.81,inside?1.79:1.68)}
 function roomHeight(e,aspect){
   return Math.max(3.88*Math.cos(e)+8.15*Math.sin(e)+.66,8.68/aspect)
 }
-function grabRoom(at){
+function grabRoom(){
   if(inside){
     const focus=screenH*camera.projectionMatrix.elements[5]/2
     const cx=renderer.domElement.getBoundingClientRect().left+screenW/2
@@ -14266,18 +14266,24 @@ function grabRoom(at){
   }
   // На телефоне при исходном масштабе пол-экрана соответствует четверти оборота.
   const span=Math.min(screenW,screenH*1.25,800)*zoom
-  // В проекции ближняя и дальняя половины пола поворачиваются в разные
-  // стороны. Выбираем знак у точки захвата ровно один раз, до смены стен.
-  const near=at && at.x*Math.sin(yaw)+at.z*Math.cos(yaw)>0
-  return {start:yaw,rate:(near?-PI:PI)/span}
+  return {start:yaw,rate:PI/span}
 }
 function turnRoom(p){
   const g=p.orbit
   if(!g)return
-  // Считаем от начала касания с постоянным наклоном, в том числе при смене стен.
+  // Считаем от начала касания. Наклон траектории, смена стены и глубина
+  // точки под пальцем не могут развернуть движение или поменять скорость.
   const delta=g.rate!==undefined?(p.x-p.sx)*g.rate:
     Math.atan((p.x-g.cx)/g.focus)-Math.atan((p.sx-g.cx)/g.focus)
+  if(!g.started){
+    g.started=true
+    if(launch&&departure&&lastPose){
+      g.start=lastPose.az
+      g.steer=departure
+    }
+  }
   yaw=g.start+delta
+  if(g.steer&&g.steer===departure)departure.az=yaw
 }
 
 // У вещи в руках оси всегда привязаны к экрану, даже при взгляде со дна.
@@ -15148,7 +15154,8 @@ function dragStart(e) {
   const hand=grabHand(dial)
   const pin=e.target.closest('[data-object]')?.dataset.object
   const touchScreen=e.pointerType==='touch'
-  const contact=pin||current==='clock'?null:hit(x,y)
+  const orbitOnly=!!(launch&&!current)
+  const contact=orbitOnly||pin||current==='clock'?null:hit(x,y)
   let tuner=null
   if(current==='radio'&&s.power&&!s.signal){
     const touch=contact
@@ -15158,19 +15165,19 @@ function dragStart(e) {
     }
   }
   let collision=contact
-  if(!pin&&(!current||current==='door')&&contact?.id!=='toggle'&&contact?.id!=='window'){
+  if(!orbitOnly&&!pin&&(!current||current==='door')&&contact?.id!=='toggle'&&contact?.id!=='window'){
     const v=world.targets.toggle.localToWorld(V(0,0,.04)).project(camera)
     const b=renderer.domElement.getBoundingClientRect()
     if(Math.hypot(x-b.left-(1+v.x)*b.width/2,y-b.top-(1-v.y)*b.height/2)<=(touchScreen?24:15))
       collision=hit(x,y,touchScreen?11:3)
   }
   const rocker=collision?.id==='toggle'?world.dynamic.find(o=>o.userData.anim==='toggle'):null
-  const orbit=current?null:grabRoom(contact?.entry?.point)
+  const orbit=current?null:grabRoom()
   const held=current&&!model.fixed&&current!=='clock'?grabHeld(contact):null
-  const pull=!pin&&pullAt(contact)
+  const pull=!orbitOnly&&!pin&&pullAt(contact)
   const loose=!pin&&!pull&&contact&&(!chapter||current)?gripLoose(contact):null
   const slop=touchScreen&&!rocker&&!hand&&tuner===null&&(!current||model.fixed)?9:5
-  pointers.set(e.pointerId,{x,y,sx:x,sy:y,at:performance.now(),hand,rocker,tuner,stops:0,pull,loose,moved:false,orbit,pin,held,slop,contact})
+  pointers.set(e.pointerId,{x,y,sx:x,sy:y,at:performance.now(),hand,rocker,tuner,stops:0,pull,loose,moved:false,orbit,pin,held,slop,contact,orbitOnly})
   if(current==='wheel')startBearing(pointers.get(e.pointerId))
   if(current==='locker'||current==='light')startTide(pointers.get(e.pointerId))
   if(current==='boat')beginKeel(pointers.get(e.pointerId))
@@ -15265,7 +15272,7 @@ function dragEnd(e) {
   if(!p)return
   if(!p.multi&&(e.clientX!==p.x||e.clientY!==p.y))drag(e)
   pointers.delete(e.pointerId)
-  if(p.multi)return
+  if(p.multi||p.orbitOnly)return
   if(p.pin){if(!p.moved&&!current)activatePin(p.pin);return}
   if(p.bearing&&p.moved)return finishBearing(p)
   if(p.tide&&p.moved)return endTide(p)
@@ -17309,7 +17316,7 @@ function openLake(){
   $('arrival').classList.remove('away')
   const frame=lakeFrame=document.createElement('iframe')
   frame.id='lakeChapter';frame.title='Комната 01 · Дом у озера'
-  frame.src='./bindery/index.html?chapter=04d64398801d'
+  frame.src='./bindery/index.html?chapter=d902b8bc277d'
   frame.onerror=()=>{if(frame===lakeFrame)unavailableLake()}
   frame.onload=()=>{
     if(frame===lakeFrame){
@@ -19167,6 +19174,10 @@ function buildArchive(){
   screen.onpointerdown=e=>{
     if(!e.isPrimary||e.button!==0||drag||!paper.hidden)return
     screen.setPointerCapture(e.pointerId)
+    if(focus<0&&!inHand&&st.angle!==angle){
+      st.angle=angle
+      $('zeroWall').textContent=wallLabel()
+    }
     drag={id:e.pointerId,x:e.clientX,y:e.clientY,a:angle,rx:reel.rotation.x,ry:reel.rotation.y}
     tell('')
   }
@@ -19579,7 +19590,7 @@ prepareMenu()
     try{
       const cache=await caches.open('hidden-rooms-escape:' + root.pathname)
       const shell=await cache.match(root.href)
-      const chapter=await cache.match(new URL('./bindery/index.html?chapter=04d64398801d',root).href)
+      const chapter=await cache.match(new URL('./bindery/index.html?chapter=d902b8bc277d',root).href)
       offlineReady=!!chapter && !!shell && new URL(shell.url).searchParams.get('v')===build
       render()
     }catch{}

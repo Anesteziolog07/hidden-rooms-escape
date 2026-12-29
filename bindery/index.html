@@ -6331,7 +6331,7 @@ function task(){
  }
  if(s.unlocked){
   if(!s.left||!s.right)return ['Распашные дверцы','Ключ освободил обе створки.','Коснись каждой из двух створок с рисунком гор.']
-  if(!s.painting)return ['Четыре тома','Что-то над комодом повторяет рисунок на створках.','Коснись картины, затем поверни её пальцем до оборота.']
+  if(!s.painting)return ['Четыре тома','Что-то над комодом повторяет рисунок на створках.','Приблизься к картине. Коснись самого пейзажа ещё раз или проведи по нему пальцем, чтобы увидеть оборот.']
   return ['Четыре тома','Найди в записке за рамой названия всех четырёх книг.','Дёрни каждый нужный корешок один раз, в порядке слов.','Солнце, гора, сосна, озеро.']
  }
  if(s.littleKey)return ['На двух створках','Нужен маленький замок. Ищи дверцы, украшенные вершинами.','Выбери малый ключ и коснись резных дверец в библиотеке.']
@@ -7160,7 +7160,7 @@ function bar(){
  })
 }
 function inventory(which){
- if(!which||!elKey(which)||overlay)return
+ if(!which||!elKey(which)||pouchBusy())return
  hideLetter()
  if(mode==='item'){
   if(items.id===which){dropItem();selected='';bar();return}
@@ -7368,7 +7368,7 @@ function interfaceInit(){
 // World coordinates in metres, Blender Z-up. The same objects are used at every magnification.
 const TITLES={room:'Дом у озера',mini:'Общий вид',sofa:'Диван',cat:'Облачко',table:'Чайный столик',folio:'Дневник Сэма',tea:'Чайная пара',case:'Шкатулка',press:'Под крышкой',window:'Озеро',library:'Библиотека',cabinet:'Две створки',map:'Панорама',shelfTray:'Картотека',desk:'Комод',tabletop:'Под лампой',drawer:'Верхний ящик',middleDrawer:'Средний ящик',lowerDrawer:'Нижний ящик',lowerTray:'Нижний ящик',rings:'Латунный диск',door:'Входная дверь',lock:'Замок',stand:'У порога',stove:'Камин',wheels:'Медальоны',cache:'Изразец',clock:'Часы',chair:'У камина',basket:'Дровница',exit:'Выход',deskLamp:'Зелёная лампа',books:'Книги',lamp:'Торшер',fern:'Адиантум',globe:'Глобус',plant:'Лещина',printing:'Переплётный пресс',pillow:'На сиденье'}
 const guideText={rings:'Поверни кольцо или коснись его',wheels:'Вращай кольца вокруг зверей',press:'Коснись медной створки',clock:'Стрелки можно повернуть пальцем',globe:'Проведи пальцем по глобусу',case:'Ползунки можно передвигать',pillow:'Загляни под подушку'}
-Object.assign(TITLES,{sconce:'Бра',ladder:'Лестница',overhead:'Плафон'})
+Object.assign(TITLES,{sconce:'Бра',ladder:'Лестница',overhead:'Плафон',picture:'Картина'})
 const views={
  // actor, target, eye, horizontal and vertical clearance
  sofa:['North',[-.18,-1.08,.67],[-.18,-3.04,1.36],2.65,1.14],
@@ -7380,6 +7380,8 @@ const views={
  press:['coffer',[0,.012,.09],[0,-.167,.694],.398,.338],
  desk:['bureau',[0,-.43,.702],[.06,-2.035,1.39],1.50,1.59],
  deskLamp:['bureau',[-.38,-.393,1.172],[-.32,-1.351,1.37],.59,.67],
+ // Aim at the wall, not the moving frame. Keep the lamp and chest in view.
+ picture:['South',[-1.13,-.096,1.91],[-.86,-2.62,1.94],2.04,1.49],
  tabletop:['bureau',[.016,-.391,1.011],[0,-1.62,1.977],1.416,.966],
  drawer:['bureau',[0,-.82,.782],[.015,-1.731,2.093],1.27,.815],
  middleDrawer:['bureau',[0,-.82,.558],[.015,-1.731,1.869],1.27,.815],
@@ -7503,12 +7505,16 @@ function pov(){
 function maskWalls(){
  const p=camera.position
  const tiny=mode==='mini'||(travel?.outside&&mode!=='exit')||mode==='item'&&items.wasMini
- const all=!tiny||p.length()<3.35
+ // During the wall approach the eye crosses the curtain rail and the
+ // bookcase before their walls. Keep that part of the cutaway open until
+ // the lens is clear of the furniture, in either direction of travel.
+ const distance=p.length(),all=!tiny||distance<3.35
+ const inset=travel?.picture&&travel.outside?cap((18-distance)/11):0
  const passing=(mode==='exit'||state.door&&!tiny||mode==='item'&&items.from==='door')
  actors.Ceiling.visible=all||p.z<3.16
- actors.North.visible=all||p.y<2.77
- actors.East.visible=all||p.x<2.77
- actors.West.visible=all||p.x>-2.77
+ actors.North.visible=all||p.y<2.77-1.19*inset
+ actors.East.visible=all||p.x<2.77-1.29*inset
+ actors.West.visible=all||p.x>-2.77+1.13*inset
  actors.South.visible=all||p.y>-2.77
  wallAngle.value.set(Number(actors.North.visible),Number(actors.East.visible),Number(actors.South.visible),Number(actors.West.visible))
  if(mode==='mini')planLegend()
@@ -7519,6 +7525,40 @@ function maskWalls(){
  actors.passage.visible=passing
  actors.passageDark.visible=!passing&&!state.door
 }
+function approachWall(from,to,t,inbound){
+ // Keep the cornice level. Face the picture before crossing the nearby
+ // bookcase, then move in. On the way out retrace the same camera arc.
+ const a=v3(0,0,-1).applyQuaternion(from),b=v3(0,0,-1).applyQuaternion(to)
+ const az=Math.atan2(-a.x,a.y),end=Math.atan2(-b.x,b.y)
+ const yaw=az+delta(az,end)*(inbound?1-(1-t)**1.8:t**1.8)
+ const tilt=lerp(Math.asin(cap(a.z,-1,1)),Math.asin(cap(b.z,-1,1)),t)
+ to.setFromEuler(new T.Euler(PI/2+tilt,0,yaw,'ZXY'))
+}
+function viewAzimuth(q){
+ const d=v3(0,0,-1).applyQuaternion(q)
+ return Math.atan2(d.x,d.y)
+}
+function catchReturn(q){
+ // An orbit takes ownership of the displayed heading, even in the middle
+ // of Back. Preserve the remaining zoom and tilt, not the old destination.
+ if(!travel||travel.steer)return
+ const az=viewAzimuth(camera.quaternion)
+ theta+=delta(theta,az)
+ // The inside camera looks slightly off-centre to frame the door and window.
+ if(mode==='room')for(let i=0;i<4;i++)theta+=delta(viewAzimuth(pov().q),az)
+ q.theta=theta
+ travel.steer={az,progress:sm((nowS-travel.at)/travel.span)}
+ travel.p.copy(camera.position);travel.q.copy(camera.quaternion);travel.f=camera.fov
+}
+function steerReturn(target,t){
+ // Rotate the departing pose and the incoming orbit together. The azimuth
+ // can no longer ease back against the gesture when the finger lifts.
+ const d=travel.steer.az-viewAzimuth(target.q)
+ const rot=new T.Quaternion().setFromAxisAngle(Z,d)
+ const k=mode==='mini'?(5**t-1)/4:t
+ target.p.lerp(travel.p.clone().applyQuaternion(rot),1-k)
+ target.q.slerp(rot.multiply(travel.q),1-t)
+}
 function cameraStep(){
  if(overlay||mode==='folio'||mode==='window')return
  const target=pov()
@@ -7528,17 +7568,22 @@ function cameraStep(){
   else{
    // Orbit the physical detail instead of crossing it. Interpolate projected
    // scale, so the final centimetres in front of a lock don't whip past.
-   const u=sm(dt),origin=travel.pivot||target.aim
+   const u=travel.steer?cap((sm(dt)-travel.steer.progress)/Math.max(1e-6,1-travel.steer.progress)):sm(dt)
+   const origin=travel.pivot||target.aim
    const f0=Math.tan(travel.f*PI/360),f1=Math.tan(target.f*PI/360)
    const f=f0*Math.pow(f1/f0,u)
    let away=true
-   if(origin){
+   if(travel.steer){
+    steerReturn(target,u)
+    away=false
+   }else if(origin){
     const a=origin.clone().sub(travel.p).applyQuaternion(travel.q.clone().invert())
     const b=origin.clone().sub(target.p).applyQuaternion(target.q.clone().invert())
     if(a.z<-.06&&b.z<-.06){
      const depth=-a.z*Math.pow(b.z/a.z,u)
      const px=lerp(a.x/(-a.z*f0),b.x/(-b.z*f1),u),py=lerp(a.y/(-a.z*f0),b.y/(-b.z*f1),u)
-     target.q.slerp(travel.q,1-u)
+     if(travel.picture)approachWall(travel.q,target.q,u,mode==='picture')
+     else target.q.slerp(travel.q,1-u)
      target.p.copy(origin).sub(v3(px*f*depth,py*f*depth,-depth).applyQuaternion(target.q))
      away=false
     }
@@ -7553,17 +7598,18 @@ function cameraStep(){
  camera.fov=target.f;camera.updateProjectionMatrix();camera.updateMatrixWorld()
  maskWalls()
 }
-function fly(seconds=.49,outside=false,pivot=null){
- travel={p:camera.position.clone(),q:camera.quaternion.clone(),f:camera.fov,at:nowS,span:reduced?.047:outside?Math.max(.705,seconds):seconds,outside,pivot}
+function fly(seconds=.49,outside=false,pivot=null,picture=mode==='picture'){
+ travel={p:camera.position.clone(),q:camera.quaternion.clone(),f:camera.fov,at:nowS,span:reduced?.047:outside?Math.max(picture?.88:.705,seconds):seconds,outside,pivot,picture}
  requestPaint()
 }
 function nearestWall(){return mod(Math.round(theta/(PI/2)),4)}
 function turn(dir){
- if(!browseMode()||overlay)return
+ if(!browseMode()||overlay||drag||multi||travel)return
  hideLetter();travel=null
  let start=theta,unit=PI/2
- let goal=motions.has('spin')?headingAim+unit*dir:mini?start+unit*dir:(Math.round(theta/unit)+dir)*unit
- if(Math.abs(goal-start)>TAU)goal=start+delta(start,goal)
+ const queued=motions.has('spin')&&(headingAim-start)*dir>0
+ if(queued&&Math.abs(headingAim-start)>unit*1.65)return
+ const goal=queued?headingAim+unit*dir:mini?start+unit*dir:(Math.round(theta/unit)+dir)*unit
  const before=pitch,z=zoom
  headingAim=goal
  ping('spin',.492,(t)=>{theta=lerp(start,goal,t);pitch=before*(1-t);zoom=lerp(z,1,t)},keep)
@@ -7625,12 +7671,13 @@ function back(){
  cancelTouch()
  if(mode==='item')return dropItem()
  cue('');toast('')
+ if(mode==='picture'&&!motions.get('wallTurn')?.mounting&&(mechanism.wallTurn||motions.has('wallTurn')))return settlePicture(0)
  if(browseMode()){if(selected){selected='';bar()}else if(mini)overview();return}
  const paper=mode==='window'||mode==='folio'
  unpaper()
  const from=views[mode],pivot=from?local(from[0],...from[1]):null
  const before=mode;mode=historyPath.pop()||(mini?'mini':'room')
- if(!paper){resetLens();recallView();fly(.50,mode==='mini'||before==='mini',pivot)}
+ if(!paper){resetLens();recallView();fly(before==='picture'?.65:.50,mode==='mini'||before==='mini',pivot,before==='picture')}
  else if(mode==='mini')maskWalls()
  foley.play('inventory',{volume:.6})
  bar()
@@ -7639,6 +7686,7 @@ function home(origin){
  cancelTouch()
  landings.delete('final')
  if(mode==='item')dropItem(true)
+ if(mechanism.wallTurn||motions.has('wallTurn'))posePicture(0)
  unpaper();resetLens()
  historyPath.length=0;viewHistory.clear();ending=false;travel=null
  if(origin){mini=false;miniJump=0;theta=0;pitch=0;state.tiny=false}
@@ -7839,9 +7887,9 @@ const albumArt=(()=>{
 ;
 // Held objects are the actual front and back geometry. A separate depth pass keeps even a key in focus.
 const items={id:'',x:0,y:0,scale:1,base:null,root:null,camera:null,world:null,from:'room',hint:'',source:null}
-const held={painting:'Картина',novel:'Переплётное дело',saucer:'Блюдце',teacup:'Фарфор',spoon:'Ложка',birchTop:'Берёзовое полено',folioLake:'Альбом',folioCedar:'Альбом',stamp:'Добрый путь'}
+const held={novel:'Переплётное дело',saucer:'Блюдце',teacup:'Фарфор',spoon:'Ложка',birchTop:'Берёзовое полено',folioLake:'Альбом',folioCedar:'Альбом',stamp:'Добрый путь'}
 const activeLabel=()=>items.id==='boarding'?(state.boarding?'Билет Сэма':'Свёрток'):held[items.id]||ITEM[items.id]?.[0]||'Осмотр'
-const heldClues={novel:'markBook',saucer:'china',painting:'painting',inlay:'reverse'}
+const heldClues={novel:'markBook',saucer:'china',inlay:'reverse'}
 const pickupTime=reduced?.047:.39
 function onHeldObject(x,y){
  const meshes=[]
@@ -7884,7 +7932,7 @@ function showItem(id){
  const obj=clonePart(key)
  albumArt.ready(id,obj)
  if(id==='glass')obj.add(clonePart('amber'))
- if(['inlay','bird','painting','crank','littleKey','houseKey'].includes(id))obj.rotation.x=-PI/2
+ if(['inlay','bird','crank','littleKey','houseKey'].includes(id))obj.rotation.x=-PI/2
  if(id==='saucer')obj.getObjectByName('porcelainMark').rotation.set(0,0,PI,'ZYX')
  if(id==='teacup')obj.rotation.x=-.83
  if(id==='birchTop')obj.rotation.z=PI/7
@@ -7899,7 +7947,7 @@ function showItem(id){
  if(id==='boarding')sleeveStart(i,obj)
  i.since=i.drawAt=nowS;i.fitted=0;mode='item';travel=null;motions.delete('spin')
  i.hint=id==='folioLake'?albumArt.cueFor():ITEM[id]?.[1]||''
- foley.play(id==='boarding'?'paper':id==='saucer'?'dish':id==='painting'?'frame':id==='spoon'?'spoon':id==='novel'?'bookOut':id==='teacup'?'cup':'inventory')
+ foley.play(id==='boarding'?'paper':id==='saucer'?'dish':id==='spoon'?'spoon':id==='novel'?'bookOut':id==='teacup'?'cup':'inventory')
  bar()
  if(id==='stamp'){
   spotted('stamp');state.stampEver=true;keep();foley.play('stamp')
@@ -7909,14 +7957,13 @@ function showItem(id){
 }
 function flipItem(){
  if(wrapped())return freeKey()
- if(items.id==='painting')foley.play('frameTurn')
  const from=items.y,rx=items.x
  const end=Math.round(from/PI)*PI+(Math.abs(mod(from,TAU)-PI)<PI/2?-PI:PI)
  ping('flip',.52,t=>{items.y=lerp(from,end,t);items.x=lerp(rx,0,t)})
 }
 function detailScale(i){
  const reverse=sm((-Math.cos(i.x)*Math.cos(i.y)-.76)/.238)
- return reverse*(i.id==='saucer'?1.31:i.id==='painting'?.608:0)
+ return reverse*(i.id==='saucer'?1.31:0)
 }
 function drawHeld(){
  const i=items
@@ -7939,7 +7986,7 @@ function drawHeld(){
  if(Math.cos(i.x)*Math.cos(i.y)<-.78&&seen&&!state[seen]){
   spotted(seen);cue('')
   foley.play('note',{volume:.72})
-  toast(({painting:'Открытка сохранена в блокноте',china:'Клеймо перенесено в блокнот',markBook:'Марк брал эту книгу',reverse:'Порядок сгибов записан'})[seen],1580)
+  toast(({china:'Клеймо перенесено в блокнот',markBook:'Марк брал эту книгу',reverse:'Порядок сгибов записан'})[seen],1580)
  }
  renderer.setRenderTarget(mainTarget)
  renderer.render(i.world,cam)
@@ -7957,7 +8004,7 @@ function dropItem(quiet=false){
  i.source.visible=id==='stamp'?false:i.visible
  releaseClones(i.world)
  i.world=i.base=i.root=i.source=i.camera=null;i.id=''
- if(!quiet)foley.play(id==='painting'?'frameReturn':id==='saucer'?'dish':'inventory',{volume:.74})
+ if(!quiet)foley.play(id==='saucer'?'dish':'inventory',{volume:.74})
  bar();cue('');toast('')
 }
 
@@ -8071,6 +8118,36 @@ function joint(name,goal,duration,axis='z',done,wrap=false){
 function tip(name,axis,offset,span=.36){
  const g=A[name],r=rest(name,axis)
  ping('tip'+name,span,(u,t)=>g.position[axis]=r+offset*Math.sin(Math.PI*sm(t)))
+}
+// Lift off the hook, clear the wall by more than half the frame's width,
+// then turn the actual mesh. The back is the postcard on that same frame.
+function posePicture(value){
+ motions.delete('wallTurn')
+ mechanism.wallTurn=value
+ pictureTransform(value)
+}
+function pictureTransform(value){
+ const g=A.painting,a=Math.abs(value)
+ const lift=sm(a/.48),turn=sm((a-.08)/.88),hold=sm((a-.52)/.48)
+ g.position.copy(g.userData.base)
+ g.position.x+=.089*hold
+ g.position.y-=.783*lift+.052*hold
+ g.position.z+=.051*Math.sin(lift*PI)-.126*hold
+ g.rotation.z=Math.sign(value)*PI*turn+.106*hold
+ change(g,'inspect',.69*turn)
+}
+function settlePicture(target,fromDrag=false){
+ const current=mechanism.wallTurn||0
+ const distance=Math.abs(target-current)
+ if(!fromDrag&&distance>.94)noise(target?'frame':'frameReturn','painting')
+ limb('wallTurn',target,.76*distance,pictureTransform,()=>{
+  if(target&&mode==='picture'&&spotted('painting')){
+   foley.play('note',{volume:.72})
+   toast('Открытка сохранена в блокноте',1580)
+  }
+ })
+ const movement=motions.get('wallTurn')
+ if(movement)movement.mounting=target===0
 }
 function pulse(name,power=.36,span=.44){
  ping('highlight'+name,span,(_,p)=>change(name,'hover',power*Math.sin(p*PI)))
@@ -8265,6 +8342,7 @@ function resetPieces(){
  }
  motions.clear();landings.clear()
  for(const n of Object.keys(mechanism))delete mechanism[n]
+ change('painting','inspect',0)
  const s=state
  for(const n of ['pencil','rim','crank','amber','houseKey','inlay','littleKey','stamp']){
   A[n].visible=!s[n==='houseKey'?'key':n]
@@ -8877,6 +8955,11 @@ function use(hit){
  const {id,point}=hit
  const inFront=name=>A[name].worldToLocal(point.clone())
  const atHome=browseMode()
+ if(mode==='picture'){
+  if(id==='painting')settlePicture(mechanism.wallTurn?0:1)
+  return
+ }
+ if((id==='painting'||id==='hanging')&&(atHome||mode==='desk'||mode==='tabletop'))return refocus('picture',atHome?.70:.47)
  if(id==='leftSilk'||id==='rightSilk')return shade()
  if(['lightSwitch','switchPlate'].includes(id))return light(id)
  if(id==='panorama'||id==='casement'){
@@ -8968,7 +9051,6 @@ function use(hit){
   if(id!=='stand')tip(id,'z',.09,.77)
   return noise(id==='stand'?'copper':'umbrella',id)
  }
- if(id==='painting'||id==='hanging')return showItem('painting')
  if(['machine','iris0','iris1','iris2','irisEye','northNeedle'].includes(id)){
   if(mode!=='rings')return refocus('rings')
   if(id==='irisEye')return state.calibrated?refocus('desk'):say('pin','Нужные знаки должны встретиться под стрелкой.','machine')
@@ -9093,6 +9175,11 @@ function unselect(){if(selected){selected='';bar();foley.play('inventory',{volum
 // Both input methods resolve the same physical receiver. None of the
 // inventory gestures dispatch a second click or simulate a puzzle result.
 let carrying=null, consumedDrop=false
+// A slot must not interrupt a camera flight or hide the moment a clue
+// becomes visible. Reject a press begun in motion even if released later.
+function pouchBusy(){
+ return overlay||ending||travel||motions.has('wallTurn')||fingers.size
+}
 function applyItemTo(name,hit,drop=false){
  if(!name||!elKey(name)||!hit||overlay||ending||mode==='item')return false
  const {id}=hit,o=A[id],s=state
@@ -9133,7 +9220,7 @@ function cancelCarryItem(){
 }
 function handOver(name,x,y){
  const el=document.elementFromPoint(x,y)
- if(!el||!elKey(name)||overlay||ending)return
+ if(!el||!elKey(name)||pouchBusy())return
  const other=el.closest('#slots [data-id]')?.dataset.id
  if(other){
   if([name,other].sort().join()==='amber,rim'){selected=name;inventory(other)}
@@ -9161,9 +9248,10 @@ function initPouch(){
   if(consumedDrop&&e.detail!==0){e.stopImmediatePropagation();e.preventDefault();consumedDrop=false}
  },true)
  tray.addEventListener('pointerdown',e=>{
-  if(carrying||!e.isPrimary||e.button!==0||overlay||ending||fingers.size)return
+  if(carrying||!e.isPrimary||e.button!==0)return
   const b=e.target.closest('button[data-id]')
   if(!b)return
+  if(pouchBusy()){consumedDrop=true;return}
   consumedDrop=false
   carrying={b,pid:e.pointerId,name:b.dataset.id,x:e.clientX,y:e.clientY,left:tray.scrollLeft,moved:false}
   b.setPointerCapture(e.pointerId)
@@ -9360,7 +9448,8 @@ function pointDist(){const [a,b]=fingers.values();return a&&b?Math.max(1,Math.hy
 function beginDrag(e){
  if(overlay||ending||carrying||motions.has('unpack')||e.button>0||mode==='folio'||mode==='window')return
  // Never let a finger placed during a focus move act on the arriving view.
- if(travel||mode==='item'&&items.drawAt-items.since<pickupTime)return
+ const orbitOnly=!!(travel&&browseMode())
+ if(!orbitOnly&&(travel||motions.has('wallTurn')||mode==='item'&&items.drawAt-items.since<pickupTime))return
  if(e.cancelable)e.preventDefault()
  viewport.setPointerCapture(e.pointerId)
  fingers.set(e.pointerId,[e.clientX,e.clientY])
@@ -9371,20 +9460,23 @@ function beginDrag(e){
   return
  }
  const x=e.clientX,y=e.clientY
- // Room rotation doesn't need a 400k triangle ray cast on every pointerdown.
- const deferred=mode==='room'||['table','tea','sofa','pillow','library','stove','door'].includes(mode)
+ // Orbit is a screen gesture. It needs no geometry until a release is a tap.
+ const deferred=browseMode()||['table','tea','sofa','pillow','library','stove','door'].includes(mode)
  const hit=mode==='item'||deferred?null:touchAt(x,y)
  const id=hit?.id==='fittedBird'?'seal1':hit?.id||''
- const q=drag={start:[x,y],last:[x,y],id,pid:e.pointerId,hit,deferred,moved:false,tool:'',theta,pitch,miniPitch,spin,rise,slideX,slideY,ix:items.x,iy:items.y,age:nowS,mode}
+ const q=drag={start:[x,y],last:[x,y],id,pid:e.pointerId,hit,deferred,orbitOnly,moved:false,tool:'',theta,pitch,miniPitch,spin,rise,slideX,slideY,ix:items.x,iy:items.y,age:nowS,mode}
  if(browseMode()){
   motions.delete('spin');motions.delete('coast')
-  q.dir=-1
-  if(mode==='mini'&&hit&&pointOnNearSide(hit.point))q.dir=1
+  // Keep the walls moving with the finger, including a re-grab over the
+  // foreground or empty space. A full swipe must not spin twice in landscape.
+  q.rate=mode==='mini'?2.779/Math.max(260,W):2.095/Math.max(260,W)/zoom
  }
  if(mode==='item'&&wrapped()){
   q.tool='packet';q.value=items.sleeve.at
  }
- if(mode==='clock'&&!state.clock&&state.wound&&!motions.has('wind')&&hit){
+ if(mode==='picture'&&id==='painting'&&zoom<=1.08){
+  q.tool='picture';q.value=mechanism.wallTurn||0
+ }else if(mode==='clock'&&!state.clock&&state.wound&&!motions.has('wind')&&hit){
   const p=A.clock.worldToLocal(hit.point.clone())
   if(Math.hypot(p.x,p.z)>.043&&Math.hypot(p.x,p.z)<.43){
    q.tool='clock';q.center=local('clock',0,-.248,0)
@@ -9407,11 +9499,6 @@ function beginDrag(e){
  else if(mode==='lock'&&state.inserted&&!state.turned&&keySurface(id))q.tool='key'
  else if(mode==='desk'&&NICK.includes(id)&&outerFace(hit))q.tool='drawer'
  if(q.center){q.angle=rotary(x,y,q.center);q.steps=0}
-}
-function pointOnNearSide(p){
- // The sign of a grabbed surface's screen-space derivative includes the
- // off-centre perspective near the axis. Choose it just once per swipe.
- return shot(p.clone().applyAxisAngle(Z,.008)).x>shot(p.clone().applyAxisAngle(Z,-.008)).x
 }
 function setZoom(v){
  if(mode==='item')items.scale=cap(v,.72,1.9)
@@ -9436,8 +9523,19 @@ function dragMotion(e){
   q.h=Math.abs(dx)>Math.abs(dy)*1.44
   q.v=Math.abs(dy)>Math.abs(dx)*1.7
   hideLetter();cue('');toast('')
+  if(q.orbitOnly&&!q.v)catchReturn(q)
   if(q.tool==='globe')foley.play('globe')
-  if(mode==='item'&&items.id==='painting')foley.play('frameTurn')
+  if(q.tool==='picture'&&!q.v)noise('frameTurn','painting')
+ }
+ if(q.tool==='picture'){
+  if(q.v)return
+  // Once the back is visible, return along the edge the player grabbed.
+  // Crossing the starting point must not send the frame through another turn.
+  q.side ||= Math.sign(dx)
+  const amount=dx/(.55*Math.min(W,H))
+  q.at=cap(q.value?amount*q.side:Math.abs(amount))
+  posePicture(q.value?-q.side*(1-q.at):Math.sign(dx)*q.at)
+  return
  }
  if(q.tool==='packet'){
   q.last=[x,y]
@@ -9471,8 +9569,7 @@ function dragMotion(e){
   const s=Math.min(W,H)
   items.y=q.iy+dx*PI*1.73/s;items.x=q.ix+dy*PI*1.73/s
  }else if(browseMode()){
-  const range=mode==='mini'?2.779/Math.max(260,Math.min(W,H)):Math.max(.0022,2.095/Math.min(W,H)/zoom)
-  theta=q.theta+(q.v?0:dx)*range*q.dir
+  theta=q.theta-(q.v?0:dx)*q.rate
   const vertical=q.h?0:dy/Math.max(H,250)*1.59
   if(mode==='room')pitch=cap(q.pitch+vertical,-.756,.595)
   deferSave()
@@ -9489,6 +9586,7 @@ function dragMotion(e){
 function cancelTool(){
  const q=drag
  if(!q?.moved)return
+ if(q.tool==='picture')settlePicture(q.value?-(q.side||-q.value):0,true)
  if(q.tool==='packet'&&!motions.has('unpack')&&wrapped())sleeveShape(0)
  if(q.tool==='clock')hands(state.time)
  if(q.tool==='slider')pin(q.id,state.heights[q.index],.14)
@@ -9509,10 +9607,15 @@ function finishDrag(e){
    if(onHeldObject(...q.start)&&!albumArt.tap(...q.start))flipItem()
    return
   }
-  if(travel)return
+  if(travel||q.orbitOnly)return
   return use(q.deferred?touchAt(...q.start):q.hit)
  }
  const dx=q.last[0]-q.start[0],dy=q.last[1]-q.start[1]
+ if(q.tool==='picture'){
+  const turn=q.at>.33
+  if(q.value)return settlePicture(turn?0:-(q.side||-q.value),true)
+  return settlePicture(turn?Math.sign(mechanism.wallTurn):0,true)
+ }
  if(q.tool==='packet'){
   if(!wrapped()||motions.has('unpack'))return
   if(dx<-9||items.sleeve.at>.145)freeKey()
@@ -9545,7 +9648,10 @@ function input(){
  viewport.addEventListener('wheel',e=>{
   if(overlay)return
   e.preventDefault();hideLetter()
-  if(Math.abs(e.deltaX)>Math.abs(e.deltaY)&&browseMode()){theta+=e.deltaX*.004;deferSave()}
+  if(travel)return
+  if(Math.abs(e.deltaX)>Math.abs(e.deltaY)&&browseMode()){
+   motions.delete('spin');theta+=e.deltaX*.004;deferSave()
+  }
   else setZoom((mode==='item'?items.scale:zoom)*Math.exp(-e.deltaY*.00139))
  },{passive:false})
  viewport.addEventListener('contextmenu',e=>e.preventDefault())
