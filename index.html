@@ -46,7 +46,7 @@ html{background:#0d1d24}
 <meta name="apple-mobile-web-app-title" content="Hidden Rooms">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="robots" content="noindex,nofollow">
-<meta name="game-build" content="ec946817">
+<meta name="game-build" content="0103ce70">
 <link rel="manifest" href="./manifest.webmanifest?i=7d29e80f15">
 
 <style>#station{
@@ -17300,7 +17300,7 @@ function openLake(){
   $('arrival').classList.remove('away')
   const frame=lakeFrame=document.createElement('iframe')
   frame.id='lakeChapter';frame.title='Комната 01 · Дом у озера'
-  frame.src='./bindery/index.html?chapter=ddb16e6ee320'
+  frame.src='./bindery/index.html?chapter=1d840b235f61'
   frame.onerror=()=>{if(frame===lakeFrame)unavailableLake()}
   frame.onload=()=>{
     if(frame===lakeFrame){
@@ -19570,7 +19570,7 @@ prepareMenu()
     try{
       const cache=await caches.open('hidden-rooms-escape:' + root.pathname)
       const shell=await cache.match(root.href)
-      const chapter=await cache.match(new URL('./bindery/index.html?chapter=ddb16e6ee320',root).href)
+      const chapter=await cache.match(new URL('./bindery/index.html?chapter=1d840b235f61',root).href)
       offlineReady=!!chapter && !!shell && new URL(shell.url).searchParams.get('v')===build
       render()
     }catch{}
