@@ -1,7 +1,7 @@
 'use strict'
 const root = new URL('./', self.registration.scope)
 const storage = 'hidden-rooms-escape:' + root.pathname
-const chapter = new URL('bindery/index.html?chapter=d902b8bc277d',root).href
+const chapter = new URL('bindery/index.html?chapter=f073bc3bc9a7',root).href
 const chapterPath = new URL(chapter).pathname
 function chapterURL(url) {
   return url.origin===root.origin && url.pathname===chapterPath && /^\?chapter=[a-f0-9]{12}$/.test(url.search)
@@ -27,9 +27,9 @@ async function getChapter(cache) {
     const r = await fetch(chapter,{cache:'no-store'})
     if (!r.ok || r.redirected) throw Error('Chapter unavailable')
     const bytes = await r.arrayBuffer()
-    if (bytes.byteLength !== 50353636) throw Error('Chapter truncated')
+    if (bytes.byteLength !== 50719454) throw Error('Chapter truncated')
     const digest = new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))
-    if (Array.from(digest,x=>x.toString(16).padStart(2,'0')).join('') !== 'd902b8bc277db2301218f707e00ab60c22673d8e9ebfd2b1df7ca3c6827f551e') throw Error('Wrong chapter')
+    if (Array.from(digest,x=>x.toString(16).padStart(2,'0')).join('') !== 'f073bc3bc9a738acb155b641acc6d9f0cfe3c7633f8a3358948e14bcf0ef787d') throw Error('Wrong chapter')
     await cache.put(chapter,new Response(bytes,{headers:{'Content-Type':'text/html; charset=utf-8'}}))
   })().finally(()=>{download=null})
   await download
@@ -49,7 +49,7 @@ async function getGame(cache, version) {
       !text.includes('</body></html>')) throw Error('Incomplete build')
   // A future shell can be displayed online while its own worker verifies
   // both documents. Don't replace the offline pair with half of a release.
-  if(version==='9de6e0a0')await cache.put(root.href, response.clone())
+  if(version==='997dd776')await cache.put(root.href, response.clone())
   return response
 }
 
@@ -58,7 +58,7 @@ self.addEventListener('install', event => {
     const cache = await caches.open(storage)
     await cache.addAll(resources.map(url => new Request(url, {cache:'reload'})))
     await getChapter(cache)
-    await getGame(cache, '9de6e0a0')
+    await getGame(cache, '997dd776')
     await self.skipWaiting()
   })())
 })

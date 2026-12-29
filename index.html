@@ -46,7 +46,7 @@ html{background:#0d1d24}
 <meta name="apple-mobile-web-app-title" content="Hidden Rooms">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="robots" content="noindex,nofollow">
-<meta name="game-build" content="9de6e0a0">
+<meta name="game-build" content="997dd776">
 <link rel="manifest" href="./manifest.webmanifest?i=7d29e80f15">
 
 <style>#station{
@@ -5922,9 +5922,9 @@ THREE.GLTFLoader = GLTFLoader;
 function soundEngine() {
   let ctx, bus, noise, enabled=false, room=-1, nearGlass=false, air=[], volatile=[], shore, spray, weather=''
   const previous=Object.create(null)
-  let request=0,onFailure=null
+  let request=0,onFailure=null,paused=false,machine
   function stopAll(){
-    stopDrum();stop(air);shore=null;stop(volatile)
+    stopDrum();clearBed();stop(volatile)
   }
   function resume(){
     const attempt=++request
@@ -5954,7 +5954,7 @@ function soundEngine() {
     const src=ctx.createBufferSource()
     src.buffer=buffers[name]
     src.gate=ctx.createGain()
-    src.connect(src.gate).connect(bus)
+    src.connect(src.gate).connect(spot(name.split(':')[0]))
     src.motion=group
     const duration=Math.min(length,src.buffer.duration-offset)
     // При движении рукой трение и упор могут произойти в разных кадрах.
@@ -6037,7 +6037,7 @@ function soundEngine() {
   // Два слоя капель разной длины. Буферы запускаются вместе с прибоем.
   // У окна слышны редкие крупные капли и мелкий дождь на стекле.
   function patter(){
-    const sampleRate=ctx.sampleRate
+    const sampleRate=16000
     spray ||= [4.37,6.83].map((duration,layer)=>{
       const buffer=ctx.createBuffer(2,Math.ceil(duration*sampleRate),sampleRate)
       const l=buffer.getChannelData(0),r=buffer.getChannelData(1)
@@ -6060,11 +6060,11 @@ function soundEngine() {
     })
     for(const buffer of spray)loop(buffer,.23,Math.random()*buffer.duration)
   }
-  function loop(buffer,level,offset=0){
+  function loop(buffer,level,offset=0,channel=shore){
     const src=ctx.createBufferSource(), gain=ctx.createGain()
     gain.gain.value=level
     src.buffer=buffer;src.loop=true
-    src.connect(gain).connect(shore);src.start(ctx.currentTime,offset)
+    src.connect(gain).connect(channel.node);src.start(ctx.currentTime,offset)
     air.push(src)
   }
   // Небольшие волны с разной длительностью и паузами между ними.
@@ -6080,7 +6080,9 @@ function soundEngine() {
       let low=0,high=0
       for(let j=0;j<n;j++){
         const phase=j/n
-        const rise=Math.sin(Math.PI*Math.pow(phase,.68))
+        // A sharp crest and trailing foam, without a trigonometric
+        // transform per sample when opening the chapter on a phone.
+        const rise=sea?6.75*phase*(1-phase)*(1-phase):Math.sin(Math.PI*Math.pow(phase,.68))
         const v=Math.random()*2-1
         high+=(v-high)*(far?.13:.31-.17*phase)
         low+=(v-low)*(sea?.035:.072)
@@ -6092,21 +6094,122 @@ function soundEngine() {
     }
     return buffer
   }
-  function bed(){
-    if(shore){
-      const now=ctx.currentTime
-      shore.gain.setTargetAtTime(0,now,.065)
-      for(const src of air)src.stop(now+.55)
-      air.length=0;shore=null
+  // Wind through the narrow window and the backlash in the lighthouse drive.
+  // The irregular pressure bursts overlap across the end of the buffer.
+  function coastal(drive){
+    const rate=12000,n=drive?rate*6:149197,buffer=ctx.createBuffer(1,n,rate),out=buffer.getChannelData(0)
+    if(drive){
+      for(let j=0;j<48;j++){
+        const at=Math.floor(j*n/48+.004*rate*Math.random()),heavy=j%8===0
+        for(let i=0;i<rate*.106;i++){
+          const t=i/rate,p=2*Math.PI*t,seat=Math.max(0,t-.021)
+          const tooth=Math.exp(-150*t)*(.32*Math.sin(p*672)+Math.random()-.5)
+          const body=Math.exp(-77*t)*Math.sin(p*(heavy?134:203))
+          out[at+i]=(.105+Math.random()*.022)*(heavy?1.32:1)*Math.min(1,t*690)*(body+tooth+.37*Math.sin(seat*1917)*Math.exp(-seat*105))
+        }
+      }
+    }else{
+      for(let start=.09;start<n/rate;start+=1.38+Math.random()*1.89){
+        const len=Math.floor(rate*(3.52+Math.random()*2.36)),offset=Math.floor(start*rate)
+        let low=0,mid=0,high=0
+        for(let i=0;i<len;i++){
+          const x=Math.random()-.5,u=i/len,v=4*u*(1-u)
+          low+=.032*(x-low);mid+=(.089+.051*v)*(x-mid);high+=.48*(x-high)
+          out[(offset+i)%n]+=(mid-low+.131*(high-mid))*v*v
+        }
+      }
     }
-    if(!enabled||!nearGlass||room<0)return
-    shore=ctx.createGain()
-    shore.gain.value=0;shore.connect(bus)
-    shore.gain.setTargetAtTime(1,ctx.currentTime,.25)
-    const sea=room===1
-    loop(water(sea,false),sea?.153:.115)
-    loop(water(sea,true),sea?.198:.091)
-    if(weather==='rain')patter()
+    return buffer
+  }
+  const banks=new Map()
+  function cached(name,make){
+    if(!banks.has(name))banks.set(name,make())
+    return banks.get(name)
+  }
+  function spatial(){
+    const node=ctx.createGain(),pan=ctx.createStereoPanner?.()
+    node.gain.value=0
+    if(pan)node.connect(pan)
+    ;(pan||node).connect(bus)
+    return {node,pan}
+  }
+  function clearBed(){
+    stop(air);shore=null;machine=null
+  }
+  function bed(){
+    if(!enabled||paused||document.hidden||room<0||(!room&&!nearGlass)){clearBed();return}
+    if(!shore){
+      shore=spatial()
+      const sea=room===1
+      loop(cached('water'+room,()=>water(sea,false)),sea?.153:.115)
+      loop(cached('tide'+room,()=>water(sea,true)),sea?.198:.091)
+      if(sea)loop(cached('wind',()=>coastal(false)),.192)
+      if(weather==='rain')patter()
+    }
+    space()
+  }
+  // An orthographic view orbits 15 m away. Place the listener at the
+  // inspected object instead. A handheld object's private camera does
+  // not rotate the entire room or move the sea to the opposite side.
+  function direction(id){
+    if(typeof world==='undefined'||!world?.targets?.[id]||typeof camera==='undefined'||!camera)return {side:0,near:0}
+    const p=world.targets[id].getWorldPosition(V())
+    if(id==='beacon')p.y+=1.28
+    if(current&&!model?.fixed)return {side:0,near:0}
+    let dx,dz,side,d
+    if(camera.isPerspectiveCamera){
+      dx=p.x-camera.position.x;dz=p.z-camera.position.z
+      const axis=V(1,0,0).applyQuaternion(camera.quaternion)
+      side=dx*axis.x+dz*axis.z;d=Math.hypot(dx,dz)
+    }else{
+      if(!lastPose)return {side:0,near:0}
+      const {az,to,height}=lastPose
+      dx=p.x-to.x;dz=p.z-to.z
+      side=dx*Math.cos(az)-dz*Math.sin(az)
+      d=Math.hypot(dx,dz,Math.min(3,height*.32))
+    }
+    return {side:.63*Math.tanh(side/1.94),near:Math.max(0,1-d/4.15)}
+  }
+  function move(channel,volume,pan){
+    const now=ctx.currentTime
+    if(Math.abs(volume-(channel.volume??-1))>.003){
+      channel.node.gain.setTargetAtTime(volume,now,.144);channel.volume=volume
+    }
+    if(channel.pan&&Math.abs(pan-(channel.side??-1))>.008){
+      channel.pan.pan.setTargetAtTime(pan,now,.087);channel.side=pan
+    }
+  }
+  function space(){
+    if(!shore||paused||!enabled||document.hidden)return
+    if(nearGlass)move(shore,1,0)
+    else{
+      const windowSide=direction('window')
+      move(shore,.32+windowSide.near*.42,windowSide.side)
+    }
+    const drive=room===1&&typeof s!=='undefined'&&s.power&&s.drive
+    if(drive&&!machine){
+      machine=spatial()
+      loop(cached('drive',()=>coastal(true)),1,0,machine)
+    }
+    if(machine){
+      const motor=direction('beacon')
+      move(machine,drive&&!nearGlass?(.19+.29*motor.near)*(s.lit?1:.7):0,motor.side)
+    }
+  }
+  // Recordings and synthesized transients at one point share one panner.
+  const sourceNames={
+    mug:'cup',seaDoor:'door',seaDoorLocked:'door',doorPull:'door',wallOn:'toggle',wallOff:'toggle',
+    scopeFocus:'scope',radioButton:'radio',tune:'radio',dot:'radio',dash:'radio',
+    contact:'grid',relay:'grid',gridButton:'grid',screw:'grid',wheelRelease:'wheel',wheelTurn:'wheel',
+    filterTurn:'beacon',mirrorTurn:'beacon',beaconOn:'beacon',lightOff:'light',lightOn:'light'
+  }
+  function spot(item){
+    if(room!==1||!ctx.createStereoPanner||typeof world==='undefined'||!world||current&&!model?.fixed)return bus
+    const name=sourceNames[item]||item
+    if(!world.targets[name])return bus
+    const node=ctx.createStereoPanner()
+    node.pan.value=direction(name).side;node.connect(bus)
+    return node
   }
   // Частота корпуса, длительность трения, дополнительный материал.
   // Две чашки и два журнала имеют разный вес и разную поверхность.
@@ -6127,7 +6230,7 @@ function soundEngine() {
   // Новый жест на том же механизме отменяет запланированный упор старого.
   const moving=new Set(['volume','spine','drawer','midDrawer','lowDrawer','cabinet','locker','damper','curtain','sofaPillow','chairPillow','sunPillow','pinePillow'])
   function play(kind) {
-    if(!enabled || document.hidden)return
+    if(!enabled||paused||document.hidden)return
     const t=ctx.currentTime+.002
     if(kind==='drum')return drum(t)
     if(room===1){
@@ -6170,7 +6273,7 @@ function soundEngine() {
     if(item.endsWith('Pillow')&&action==='grip'&&clips[item+':shift']){
       return playClip(item+':shift',t,group,0,.25)
     }
-    const vel=.969+Math.random()*.062
+    const vel=.969+Math.random()*.062,origin=spot(item)
     function event(src,env,dt,v,d,attack) {
       let at=t+dt
       env.gain.setValueAtTime(.00001,at)
@@ -6178,8 +6281,8 @@ function soundEngine() {
       env.gain.exponentialRampToValueAtTime(.00001,at+d)
       if(group){
         src.gate=ctx.createGain()
-        env.connect(src.gate).connect(bus)
-      }else env.connect(bus)
+        env.connect(src.gate).connect(origin)
+      }else env.connect(origin)
       if(src.buffer)src.start(at,Math.random()*3)
       else src.start(at)
       src.stop(at+d+.01)
@@ -6448,30 +6551,34 @@ function soundEngine() {
       case 'glass':clink(0);knock(.02,941,.045,.58,.998);break
     }
   }
+  function sync(){
+    if(!enabled)return
+    if(paused||document.hidden){stopAll();suspend()}
+    else try{resume();bed()}catch{}
+  }
   return {
     active:()=>enabled,
     onFailure(callback){onFailure=callback},
     toggle(feedback=true){
       if(!ctx)try{setup()}catch(error){ctx=null;throw error}
       enabled=!enabled
-      if(enabled){resume();bed();if(feedback)play('switch')}
+      if(enabled&&!paused&&!document.hidden){resume();bed();if(feedback)play('switch')}
       else {stopAll();suspend()}
       return enabled
     },
     location(index,sky=index===1?'rain':'sun'){
-      if(index!==room){stopDrum();stop(volatile)}
+      if(index!==room||sky!==weather){
+        stopAll();banks.clear();spray=null
+      }
       if(!index){delete previous.purr;delete previous.meow}
       room=index;weather=sky;nearGlass=false;bed()
     },
     window(open){
       if(nearGlass!==open){nearGlass=open;bed()}
     },
-    visibility(){
-      if(!enabled)return
-      if(document.hidden){stopDrum();stop(volatile);suspend()}
-      else try{resume()}catch{}
-    },
-    play
+    visibility:sync,
+    pause(on){paused=!!on;sync()},
+    space,play
   }
 }
 
@@ -7135,6 +7242,7 @@ function beaconGlass(on){
       for(const [t,col] of [[0,'#00031b00'],[.21,'#00172735'],[.32,'#fff5b352'],[.34,'#00172716'],[.47,'#ffffff0d'],[.52,'#e1fff93b'],[.65,'#08133127'],[.88,'#ffecac36'],[1,'#00031b00']])wash.addColorStop(t,col)
       a.fillStyle=wash;a.fillRect(0,0,w,h)
     })
+    if(on)texture.wrapS=T.RepeatWrapping
     return on?flat('white',texture):polished(makeMat('#f5fffb',.191,.32,texture),true)
   })
 }
@@ -8594,6 +8702,7 @@ function entry(p,marine) {
     times(25,i=>disk(map,(i%5-2)*.072,(2-Math.floor(i/5))*.072,.03,.013,.024,[4,6,7,11,18].includes(i)?iron:gold,8))
   }
   plate(door,1.185,1.022,.088)
+  if(marine)seaKey(door,'exit',1.185,1.049,.111)
   disk(door,1.182,1.194,.126,.055,.145,gold)
   box(door,1.066,1.194,.196,.294,.041,.046,brass,.02)
   if(!marine)batch(door)
@@ -8750,7 +8859,7 @@ function boat(p) {
   box(g,-.063,.332,0,.188,.062,.123,walnut,.006)
   box(g,-.063,.367,0,.201,.014,.134,brass,.006)
   times(5,i=>box(g,-.063+(i-2)*.034,.377,0,.024,.007,.109,coal))
-  times(3,i=>box(g,-.189,1.42-.107*i,0,.23,.087,.017,['#e23925',cream,'#295590'][i],.006))
+  times(3,i=>signalCloth(g,i))
   keelHatch(g)
   return g
 }
@@ -8913,6 +9022,7 @@ function locker(p) {
     disk(a,.516+k*.29,.322,.049,.01,.014,brass,10)
   })
   plate(a,.878,0,.041)
+  lockerHandle(a)
   latchBank(a)
   const gear=animate(portable(g,'gear'),'reward:lockerOpen:gear'),lens=animate(portable(g,'lens'),'reward:lockerOpen:lens')
   gear.position.set(0,.952,.069);lens.position.set(0,1.59,.07)
@@ -14426,6 +14536,7 @@ function initView() {
     if(pointers.get(e.pointerId)?.bearing)finishBearing(pointers.get(e.pointerId),true)
     if(pointers.get(e.pointerId)?.tide)endTide(pointers.get(e.pointerId),true)
     if(pointers.get(e.pointerId)?.keel)endKeel(pointers.get(e.pointerId),true)
+    cancelLockerGrip(pointers.get(e.pointerId))
     cancelPull(pointers.get(e.pointerId))
     pointers.delete(e.pointerId)
   }
@@ -14436,6 +14547,7 @@ function initView() {
     model?.vista?.cancelAll()
     $('hover').hidden=true
   }
+  releaseSeaPointers=releaseTouches
   window.addEventListener('blur',releaseTouches)
   document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseTouches()})
   can.addEventListener('webglcontextlost',releaseTouches)
@@ -14456,6 +14568,7 @@ function initView() {
 function resize(){
   const {clientWidth:w,clientHeight:h}=$('world')
   if(!w||!h||!renderer||w===screenW&&h===screenH)return
+  finishSeaLift()
   screenW=w;screenH=h
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2,Math.sqrt(1920000/(w*h))))
   renderer.setSize(w,h,false)
@@ -14512,6 +14625,7 @@ function setPins(on) {
   $('locate').classList.toggle('on',pins)
   $('pins').replaceChildren();marks={}
   if(pins)for(const [id,o] of Object.entries(world.targets)){
+    if(chapter&&chartDetails.has(id))continue
     let m=document.createElement('button')
     m.dataset.object=id;m.hidden=true
     m.setAttribute('aria-label',names[id])
@@ -14527,6 +14641,7 @@ function setPins(on) {
     if(id==='desk')center.y=.553
     if(id==='lamp')center.y=1.724
     if(id==='coffee')center.copy(o.localToWorld(V(0,.381,.472)))
+    if(id==='chartDesk')center.copy(o.localToWorld(V(0,.82,0)))
     marks[id]={m,center}
   }
   if(pins)alignMarkers()
@@ -14556,6 +14671,8 @@ function alignMarkers(){
 function inspect(id,returnTo=null,returning=false) {
   if(!id)return
   if(!(chapter&&id==='light')&&instant(id))return
+  if(chapter&&!current&&chartDetails.has(id))id='chartDesk'
+  finishSeaLift()
   $('hover').hidden=true
 
   previousFocus=returnTo
@@ -14614,6 +14731,8 @@ function inspect(id,returnTo=null,returning=false) {
 }
 function finishMotions(){
   for(const [o,m] of motions){
+    if(m.prop==='insertKey')seatKey(o,1)
+    if(m.prop==='fitPart')seatEquipment(o,1)
     if(m.prop==='amount')placeLoose(o,m.v)
     if(m.prop==='pullCord'){o.rotation.z=0;o.scale.y=1}
     if(m.prop==='helmTravel')o.rotation.z=0
@@ -14622,6 +14741,7 @@ function finishMotions(){
 }
 function exitInspect(){
   if(!current)return
+  if(chapter)interruptSeaMotion()
   if(current==='window'){fx.window(false);motions.delete(model.vista.view)}
   if(previousFocus){
     const from=previousFocus
@@ -14687,7 +14807,7 @@ function onFront(entry,key){
   return p.z>.241
 }
 function pullAt(touch){
-  if(current==='door'&&s.unlocked&&touch?.id==='door'&&!model.leaving&&magnify===1){
+  if(current==='door'&&s.unlocked&&!turningSeaKey('unlocked')&&touch?.id==='door'&&!model.leaving&&magnify===1){
     const obj=world.dynamic.find(o=>o.userData.anim==='door')
     const start=-.52,end=-1.42
     // В проекции ручка движется влево и немного вниз, к игроку.
@@ -14767,6 +14887,9 @@ function animateObjects(list,detail,animated=false) {
     }else if(Object.hasOwn(rails,key)){
       const [axis,start,end]=rails[key]
       tween(o,o.position,axis,extended(key)?end:start,animated)
+    }else if(key==='seaKey'){
+      o.visible=!!s[o.userData.fit]
+      if(!animated||!o.visible)seatKey(o,1)
     }else if(key[0]==='?')o.visible=!!s[key.slice(1)]
     else if(key[0]==='!')o.visible=!s[key.slice(1)]
     else if(key.startsWith('reward:')){
@@ -14928,7 +15051,9 @@ function loop(ms) {
     const smooth=t*t*(3-2*t)
     const progress=m.coast?1-(1-t)**3:o.userData?.anim==='cabinet'&&o.userData.edge<0?smooth*(1-.116*(1-t)):smooth
     m.target[m.prop]=m.from+(m.v-m.from)*progress
-    if(m.prop==='helmTravel')o.rotation.z=t===1?0:.46*Math.sin(TAU*t)*(1-t)**1.5
+    if(m.prop==='insertKey')seatKey(o,m.target.insertKey)
+    else if(m.prop==='fitPart')seatEquipment(o,m.target.fitPart)
+    else if(m.prop==='helmTravel')o.rotation.z=t===1?0:.46*Math.sin(TAU*t)*(1-t)**1.5
     else if(m.prop==='stroke')vaultKeyPose(o,m.target.stroke)
     else if(m.prop==='unroll')setScroll(o,m.target.unroll)
     else if(m.prop==='pullCord'){
@@ -14942,11 +15067,15 @@ function loop(ms) {
     else if(m.prop==='drop')placePillow(m.target,o.travel)
     else if(o.isObject3D&&model?.fixed)renderer.shadowMap.needsUpdate=true
     if(m.stopSound)soundOnFrame(m,t)
-    if(t===1)motions.delete(o)
+    if(t===1){
+      motions.delete(o)
+      if(m.seaTap)seaFeedback(m.seaTap)
+    }
     dirty=true
   }
   if(model?.vista){
     if($('shade').hidden&&(dirty||!reduced&&ms-lastFrame>=32)){
+      if(chapter&&dirty)fx.space()
       model.vista.draw(ms)
       lastFrame=ms;dirty=false
     }
@@ -14954,12 +15083,13 @@ function loop(ms) {
   }
   const fire=!chapter&&!s.embers&&(!current||current==='fire')&&!reduced&&
     (current==='fire'||inside||world.wall[1].visible)
-  const beacon=chapter&&s.lit&&!current&&!reduced
+  const beacon=chapter&&s.lit&&(!current||current==='beacon')&&!reduced
   const atmosphere=!reduced&&((!current&&world.wall[0].visible)||(current==='sofa'||current==='coffee'))&&
     (chapter||!s.dark&&!s.curtainClosed)
   const reacting=current==='compass'?settleCompass(ms):(!current||nearKeepsake())&&world.keepsake.tick(ms)
   const anim=travelFraction(ms)
-  if(!dirty&&!launch&&(!(fire||beacon||atmosphere||reacting)||ms-lastFrame<(reacting?22:current==='fire'?31:fire||beacon?46:62)))return
+  const breeze=current==='boat'&&!reduced&&model.mastZoom>0
+  if(!dirty&&!launch&&!seaLift&&(!(fire||beacon||atmosphere||reacting||breeze)||ms-lastFrame<(reacting?22:current==='fire'?31:fire||beacon?46:62)))return
   if(!$('shade').hidden&&!mounted)return
   dirty=false;lastFrame=ms
   const ar=screenW/screenH
@@ -14994,6 +15124,12 @@ function loop(ms) {
   world.targets.window.air.visible=!current&&!reduced&&(!!chapter||!s.dark&&!s.curtainClosed)
   airTime.value=(ms*.001)%3600
   camera.updateProjectionMatrix()
+  if(chapter){
+    fx.space()
+    updateSeaLift(ms,scene)
+    if(!reduced&&current==='boat')flutterSignals(ms)
+    if(beacon)rotateFresnel(ms)
+  }
   if(softRender)softRender(scene,camera,current?Math.max(...model.extent.toArray()):0)
   else renderer.render(scene,camera)
   if(!$('opening').hidden)$('opening').hidden=true
@@ -15180,17 +15316,14 @@ function dragStart(e) {
   pointers.set(e.pointerId,{x,y,sx:x,sy:y,at:performance.now(),hand,rocker,tuner,stops:0,pull,loose,moved:false,orbit,pin,held,slop,contact,orbitOnly})
   if(current==='wheel')startBearing(pointers.get(e.pointerId))
   if(current==='locker'||current==='light')startTide(pointers.get(e.pointerId))
+  if(current==='locker')beginLockerGrip(pointers.get(e.pointerId))
   if(current==='boat')beginKeel(pointers.get(e.pointerId))
   if(current==='chest'&&s.insert&&!s.traced&&magnify===1&&contact?.id==='chest'){
     const a=model.item.worldToLocal(contact.entry.point.clone())
     pointers.get(e.pointerId).trace=a.y>.37&&lakeIndex(a.x,a.z)>=0
   }
-  if(current==='locker'&&s.turnKey&&!s.lockerOpen&&magnify===1&&contact?.id==='locker'){
-    const a=model.item.worldToLocal(contact.entry.point.clone())
-    pointers.get(e.pointerId).latchIndex=latchIndex(a.x,a.y)
-  }
   if(current==='shelf'&&contact?.id==='shelf')adjustHeight(pointers.get(e.pointerId))
-  if(pointers.size>1)for(let p of pointers.values()){if(p.bearing)finishBearing(p,true);if(p.tide)endTide(p,true);if(p.keel)endKeel(p,true);resetHeight(p);p.multi=true;p.latchIndex=-1;p.trace=false;endLoose(p,true);cancelRocker(p);cancelPull(p);dropHand(p,true);p.moved=true;p.tuner=null}
+  if(pointers.size>1)for(let p of pointers.values()){if(p.bearing)finishBearing(p,true);if(p.tide)endTide(p,true);if(p.keel)endKeel(p,true);resetHeight(p);p.multi=true;cancelLockerGrip(p);p.trace=false;endLoose(p,true);cancelRocker(p);cancelPull(p);dropHand(p,true);p.moved=true;p.tuner=null}
   e.currentTarget.setPointerCapture(e.pointerId)
   $('hover').hidden=true
 }
@@ -15231,7 +15364,7 @@ function drag(e) {
   if(p.tide)return moveTide(p)
   if(p.keel&&moveKeel(p))return
   if(p.staff)return moveHeight(p)
-  if(p.latchIndex>=0&&current==='locker')return
+  if(p.lockGrip)return moveLockerGrip(p)
   if(p.rocker){
     if(!p.pressing&&Math.abs(x-p.sx)>Math.abs(y-p.sy)*1.5)cancelRocker(p)
     else{
@@ -15284,12 +15417,8 @@ function dragEnd(e) {
     if(!p.moved||Math.abs(dy)>7&&(dy>0)!==!!s.dark)return instant('toggle')
     return cancelRocker(p)
   }
+  if(p.moved&&p.lockGrip)return releaseLockerGrip(p)
   if(p.moved&&p.staff)return placeGrip(p.staff.i,pickLevel(.926+p.staff.grip.position.y))
-  if(p?.moved&&p.latchIndex>=0&&current==='locker'&&!s.lockerOpen){
-    const dy=e.clientY-p.sy
-    if(Math.abs(dy)>9&&Math.abs(dy)>Math.abs(e.clientX-p.sx)&&(dy>0)===latchUp(p.latchIndex))moveLatch(p.latchIndex)
-    return
-  }
   if(p?.moved&&p.trace&&current==='chest'){
     if(e.clientX!==p.x||e.clientY!==p.y)traceDrag(p,e.clientX,e.clientY)
     return
@@ -15916,9 +16045,7 @@ function traceDrag(p,x,y){
 // Ручка меняет свой засов и непосредственно соседние. У крайних один сосед.
 const latchStart=0b01110
 function latchBank(door){
-  const key=animate(group(door,.877,.02,.068),'?turnKey')
-  disk(key,0,0,.044,.017,.101,tin)
-  ring(key,0,0,.123,.052,.014,tin).rotation.y=.63
+  seaKey(door,'lockerKey',.878,.027,.064)
   const panel=group(door,.512,-.324,.053)
   box(panel,0,0,0,.962,.524,.048,brass,.021)
   box(panel,0,0,.025,.933,.495,.022,iron,.015)
@@ -16139,7 +16266,7 @@ function dropItem(id,x,y){
   }
   selected=''
   if(at!==current)inspect(at)
-  useItem(id)
+  useItem(id,{x,y})
   return !s.items.includes(id)||selected===id||current===id
 }
 function carryFrom(slot,id){
@@ -16166,6 +16293,7 @@ function carryFrom(slot,id){
   }
   slot.onpointerdown=e=>{
     if(e.button!==0||!e.isPrimary||activeCarry||pointers.size)return
+    finishSeaLift()
     settleItem(slot)
     carried=false
     drag=activeCarry={x:e.clientX,y:e.clientY,id:e.pointerId,box:slot.getBoundingClientRect(),cancel:stop}
@@ -16206,6 +16334,7 @@ function drawInventory(){
   const bar=$('inventory')
   const existing=new Map([...bar.children].map(b=>[b.dataset.item,b]))
   const changed=bar.children.length!==s.items.length||s.items.some((id,i)=>bar.children[i]?.dataset.item!==id)
+  if(changed)finishSeaLift()
   if(changed)for(const slot of arrivals.keys())settleItem(slot)
   const old=changed&&!reduced?new Map([...bar.children].map(b=>[b,b.getBoundingClientRect()])):null
   for(const [id,b] of existing)if(!s.items.includes(id))b.remove()
@@ -16415,6 +16544,7 @@ function button(label,fn,style='',parent,i=''){
   return b
 }
 function dialog(title,eyebrow='',closable=true) {
+  if(chapter)interruptSeaMotion()
   $('toast').hidden=true;$('hover').hidden=true
   const p=$('panel')
   $('shade').hidden=false
@@ -16429,6 +16559,7 @@ function dialog(title,eyebrow='',closable=true) {
   return p
 }
 function closeDialog(){
+  if(seaPaused){seaPaused=false;fx.pause(false)}
   unmountInstrument()
   $('shade').hidden=true
   dialogDismiss=null
@@ -16521,6 +16652,8 @@ function help() {
   window.gameUpdates?.(p)
 }
 function menu() {
+  seaPaused=true
+  fx.pause(true)
   const p=dialog('Игра на паузе',rooms[chapter].name)
   button('Продолжить',closeDialog,'primary',p)
   button('Как играть',help,'secondary',p,'help')
@@ -16552,7 +16685,7 @@ function confirmRoom(i){
 function enter(i) {
   // Прямое восстановление комнаты прерывает незавершённую подготовку меню.
   if(preparingMenu)revealGame()
-  cancelCarry()
+  interruptSeaMotion()
   finishMotions();pointers.clear()
   closeDialog()
   $('home').hidden=true;$('play').hidden=false;$('toast').hidden=true
@@ -16660,13 +16793,15 @@ function commit(effect='lock',stopObject){
   save()
   if(effect&&!stopObject)fx.play(effect)
   updateUI();refreshView(true)
+  if(chapter)seaStop(effect)
   if(effect&&stopObject)soundAtStop(stopObject,effect)
 }
 function take(id){
   if(s[id])return
+  const lift=prepareSeaLift(id)
   s[id]=true;s.items.push(id)
   commit(id==='glass'?'assemble':id+':take')
-  receiveItem(id,pickupPoint)
+  if(!lift||!startSeaLift(lift))receiveItem(id,pickupPoint)
 }
 function solve(id,effect){s[id]=true;closeDialog();commit(effect)}
 const fittings={
@@ -16683,7 +16818,7 @@ function joinParts(a,b){
   if(isFilterPart(current))inspect('glass')
   return true
 }
-function useItem(id){
+function useItem(id,drop){
   if(!id||!s.items.includes(id))return
   if(joinParts(id,selected)||joinParts(id,current))return
   if(!current||portableItems.has(current)||isFilterPart(id)){
@@ -16704,6 +16839,7 @@ function useItem(id){
     fx.play('tool:lift');updateUI();return
   }
   if(current==='beacon'&&model.back!==(id==='gear'))walkAroundBeacon()
+  const approach=seaKeyApproach(id,drop)
   s.items=s.items.filter(i=>i!==id)
   s[flag]=true
   if(id==='glass'){
@@ -16711,6 +16847,7 @@ function useItem(id){
     note('time','Оконное стекло','Последний паром отходит в 17:40.')
   }
   commit(id==='crank'?'wind':id==='small'?'vaultKey':id+':fit')
+  if(chapter)fitAtSea(id,approach)
   if(id==='small'){
     for(const o of world.dynamic){
       if(o.userData.anim==='vaultDoor'&&motions.has(o))motions.get(o).start+=802
@@ -16787,9 +16924,10 @@ function touchModel(entry){
       if(['drawer','lowDrawer','midDrawer'].includes(tag)&&onFront(entry,tag))return openDrawer(tag)
       return
     case 'locker':
+      if(motions.has(tidePart('lockerDoor'))||turningSeaKey('turnKey'))return
       if(!s.lockerOpen)return shiftLatch(x,y)
-      if(tag==='lockerDoor'||tag==='latch'||tag==='latchLamp'){
-        if(!motions.has(tidePart('lockerDoor'))&&onFront(entry,'lockerDoor'))
+      if(tag==='lockerDoor'||tag==='latch'||tag==='latchLamp'||tag==='seaKey'){
+        if(onFront(entry,'lockerDoor'))
           toggleFlag('lockerShut',s.lockerShut?'locker:open':'locker:close')
         return
       }
@@ -16808,7 +16946,8 @@ function touchModel(entry){
       if(current==='sofa'&&(s.sofaPillow||padOnFloor('sofaPillow'))&&!s.glass&&!s.cobalt&&(tag==='cobalt'||Math.hypot(x-.804,y-.709)<.196))return take('cobalt')
       return
     case 'door':
-      if(s.unlocked)return openExit()
+      if(s.unlocked&&!turningSeaKey('unlocked'))return openExit()
+      if(s.unlocked)return
       if(!chapter&&s.bolted)return trailPuzzle()
       return wrong('doorLocked')
     case 'clock':
@@ -17155,14 +17294,20 @@ function boot(){
   $('shade').addEventListener('click',e=>{if(e.target===$('shade')&&!(mounted&&launch))dialogDismiss?.()})
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden){
-      cancelDrum?.();cancelCarry();rememberView()
+      interruptSeaMotion()
+      cancelDrum?.();rememberView()
       // После паузы деталь встанет на место без запоздалого удара.
       for(const move of motions.values())move.stopSound=move.startSound=null
       if(model)model.petalRelease=model.keelRelease=null
     }
     fx.visibility();invalidate()
   })
-  window.addEventListener('pagehide',rememberView)
+  window.addEventListener('pagehide',()=>{
+    interruptSeaMotion()
+    fx.pause(true)
+    rememberView()
+  })
+  window.addEventListener('pageshow',()=>{fx.pause(seaPaused);invalidate()})
   window.addEventListener('blur',()=>{cancelDrum?.();cancelCarry()})
   document.addEventListener('keydown',e=>{
     if(e.key==='Escape'){
@@ -17316,7 +17461,7 @@ function openLake(){
   $('arrival').classList.remove('away')
   const frame=lakeFrame=document.createElement('iframe')
   frame.id='lakeChapter';frame.title='Комната 01 · Дом у озера'
-  frame.src='./bindery/index.html?chapter=d902b8bc277d'
+  frame.src='./bindery/index.html?chapter=f073bc3bc9a7'
   frame.onerror=()=>{if(frame===lakeFrame)unavailableLake()}
   frame.onload=()=>{
     if(frame===lakeFrame){
@@ -17361,6 +17506,332 @@ function editionHelp(){
   ]){const a=para(p,t,'how');a.insertAdjacentHTML('afterbegin',icon(i))}
   button('Понятно',closeDialog,'primary',p)
   window.gameUpdates?.(p)
+}
+
+// The glass and the switch have dedicated gestures. All three small
+// objects belong to one work surface, even through the locator buttons.
+const chartDetails=new Set(['log','compass','cup'])
+let seaPaused=false,seaLift=null,releaseSeaPointers
+function seaFeedback(ms){
+  if(!chapter||reduced||data.muted||audioUnavailable||document.hidden||seaPaused||
+      !$('shade').hidden||!navigator.maxTouchPoints||!navigator.vibrate)return
+  try{navigator.vibrate(ms)}catch{}
+}
+function seaStop(effect){
+  // Only the committed move of a mechanism has a detent. A cancelled
+  // gesture returns to the same geometry silently and without a pulse.
+  let node
+  if(effect==='locker:open'||effect==='locker:close')node=tidePart('lockerDoor')
+  else if(effect==='tideShut'||effect==='tideSlide')node=tidePart('tideDoor')
+  else if(effect==='latchUp'||effect==='latchDown')
+    node=world.dynamic.find(o=>o.userData.anim==='latch'&&motions.has(o))
+  else return
+  const movement=motions.get(node)
+  if(movement)movement.seaTap=8
+  else seaFeedback(8)
+}
+function interruptSeaMotion(){
+  finishSeaLift()
+  cancelCarry()
+  for(const move of motions.values())move.seaTap=0
+  for(const slot of arrivals.keys())settleItem(slot)
+  if(pointers.size)releaseSeaPointers?.()
+}
+function finishSeaLift(){
+  if(!seaLift)return
+  const {mesh,carrier,slot}=seaLift
+  seaLift=null
+  slot.classList.remove('receiving')
+  carrier.remove()
+  mesh.removeFromParent()
+  invalidate()
+}
+
+// The installed key stays on the leaf. Its teeth travel down the cylinder
+// before the bow rotates, so reopening a saved game has one definite pose.
+function seaKey(leaf,id,x,y,z){
+  const silver=id==='lockerKey',body=silver?tin:gold,trim=silver?iron:bronze
+  const root=animate(group(leaf,x,y,z),'seaKey')
+  root.userData.fit=silver?'turnKey':'unlocked'
+  root.userData.rest={x,y,z}
+  disk(root,0,0,.009,.012,.159,body,18)
+  for(const d of [.024,.066,.081])disk(root,0,0,d,.021,.009,body,24)
+  box(root,0,-.013,-.047,.015,.037,.039,body,.003)
+  box(root,0,-.023,-.067,.015,.023,.011,body,.002)
+  const bow=group(root,0,0,.132,.72)
+  ring(bow,0,0,0,.052,.01,body)
+  ring(bow,0,0,0,.039,.004,body)
+  if(!silver){
+    both(k=>ring(bow,k*.044,0,0,.022,.006,body))
+    box(bow,0,0,0,.038,.038,.012,trim,.004).rotation.z=PI/4
+    disk(bow,0,0,.007,.01,.006,body,12)
+  }
+  batch(root)
+}
+function seatKey(o,progress){
+  const {x,y,z}=o.userData.rest
+  const t=cap((progress-.55)/.45,0,1)
+  const travel=1-Math.min(1,progress/.34)
+  const approach=o.approach
+  o.position.set(x,y,z+.183*(1-cap((progress-.33)/.22,0,1)))
+  if(approach&&travel)o.position.lerp(approach,travel*travel)
+  o.scale.setScalar(1+travel*.85)
+  o.rotation.z=progress===1?0:1.555*(1-t*t*(3-2*t))-.047*Math.sin(2*PI*t)*Math.sin(PI*t)
+  if(progress===1)o.approach=null
+}
+function turningSeaKey(flag){
+  return chapter&&motions.has(world.dynamic.find(o=>o.userData.fit===flag))
+}
+function seaKeyApproach(id,drop){
+  if(!chapter||reduced||launch||!['lockerKey','exit'].includes(id))return
+  const o=world.dynamic.find(o=>o.userData.fit===fittings[id][1])
+  const b=$('inventory').querySelector('[data-item="'+id+'"]')?.getBoundingClientRect()
+  if(!o||!b)return
+  const canvas=renderer.domElement.getBoundingClientRect()
+  const x=drop?.x??b.left+b.width/2,y=drop?.y??b.top+b.height/2
+  const v=o.localToWorld(V(0,0,.183)).project(camera)
+  v.x=(x-canvas.left)*2/canvas.width-1
+  v.y=1-(y-canvas.top)*2/canvas.height
+  const start=o.parent.worldToLocal(v.unproject(camera))
+  start.z=Math.max(o.userData.rest.z+.185,start.z)
+  return start
+}
+function seatEquipment(o,t){
+  const {mountZ,mountAngle,sign}=o.userData
+  o.position.z=mountZ+sign*.145*(1-t)**2
+  o.rotation.z=mountAngle+sign*.33*(1-t)
+}
+function fitAtSea(id,approach){
+  if(reduced)return
+  const flag=fittings[id]?.[1]
+  if(id==='exit'||id==='lockerKey'){
+    const o=world.dynamic.find(o=>o.userData.fit===flag)
+    if(!o)return
+    o.insertKey=0;o.approach=approach
+    seatKey(o,0)
+    tween(o,o,'insertKey',1,true,427)
+    motions.get(o).seaTap=6
+    if(id==='exit'){
+      const m=motions.get(tidePart('door'))
+      if(m){m.start+=318;m.duration=326}
+    }
+  }else if(['gear','lens','fuse'].includes(id)){
+    const o=world.dynamic.find(o=>o.userData.anim==='?'+flag&&o.isGroup&&o.position.z!==0)
+    if(!o)return
+    Object.assign(o.userData,{mountZ:o.position.z,mountAngle:o.rotation.z,sign:id==='gear'?-1:1})
+    o.fitPart=0
+    seatEquipment(o,0)
+    tween(o,o,'fitPart',1,true,286)
+    motions.get(o).seaTap=6
+  }
+}
+
+// Rigid, riveted pull. The return around the outside edge stays accessible
+// with the hatch fully open, without making the inner surface a button.
+function lockerHandle(leaf){
+  const handle=group(leaf)
+  // A folded edge guard gives a continuous, visible grip from the end of
+  // the door. Do not extend the hit test into the locker or empty space.
+  box(handle,1.016,0,.026,.034,.351,.069,bronze,.008)
+  box(handle,1.034,0,.027,.005,.311,.046,brass,.002)
+  both(k=>{
+    box(handle,.995,k*.157,.041,.046,.066,.028,bronze,.008)
+    disk(handle,.995,k*.157,.06,.012,.014,tin,12)
+    line(handle,[.995,k*.157,.054],[1.029,k*.137,.085],.012,brass)
+    cylinder(handle,1.029,k*.132,.085,.029,.038,brass)
+  })
+  cylinder(handle,1.029,0,.085,.026,.24,bronze)
+  for(let i=-4;i<=4;i++)cylinder(handle,1.029,i*.021,.085,.027,.004,brass)
+  batch(handle)
+}
+function beginLockerGrip(p){
+  if(!s.turnKey||p.contact?.id!=='locker'||p.tide||magnify!==1||motions.has(tidePart('lockerDoor'))||turningSeaKey('turnKey'))return
+  const entry=p.contact.entry
+  if(s.lockerOpen){
+    if(!onFront(entry,'lockerDoor'))return
+    const leaf=tidePart('lockerDoor')
+    // In the orthographic view the projected handle follows a cosine, not
+    // a constant angular speed. Fit that arc once at the start of the drag.
+    const grip=V(1.029,0,.085),axis=V(0,1,0)
+    const project=a=>model.item.localToWorld(grip.clone().applyAxisAngle(axis,a).add(leaf.position)).project(camera).x*screenW/2
+    const x0=project(0),cx=(x0+project(PI))/2
+    const a=x0-cx,b=project(PI/2)-cx
+    const span=x0-project(-1.655)
+    if(span<1)return
+    p.lockGrip={leaf,radius:Math.hypot(a,b),phase:Math.atan2(b,a),span,travel:0}
+    return
+  }
+  const pos=model.item.worldToLocal(entry.point.clone())
+  const id=latchIndex(pos.x,pos.y)
+  if(id<0)return
+  const lever=world.dynamic.find(o=>o.userData.anim==='latch'&&o.userData.index===id)
+  const height=Math.abs(model.item.localToWorld(V(0,.783,.4)).project(camera).y-model.item.localToWorld(V(0,.625,.4)).project(camera).y)*screenH/2
+  p.lockGrip={id,lever,start:lever.position.y,span:Math.max(24,height)}
+}
+function moveLockerGrip(p){
+  const g=p.lockGrip
+  if(g.leaf){
+    const sign=s.lockerShut?-1:1
+    g.travel=cap(sign*(p.x-p.sx)/g.span,0,1)
+    const delta=g.span*(s.lockerShut?g.travel:1-g.travel)
+    g.leaf.rotation.y=cap(g.phase-Math.acos(cap(Math.cos(g.phase)-delta/g.radius,-1,1)),-1.655,0)
+  }else{
+    motions.delete(g.lever)
+    g.lever.position.y=cap(g.start+(p.sy-p.y)*.158/g.span,-.079,.079)
+  }
+  renderer.shadowMap.needsUpdate=true
+  invalidate()
+}
+function cancelLockerGrip(p){
+  const g=p?.lockGrip
+  if(!g)return
+  p.lockGrip=null
+  if(!p.moved)return
+  if(g.leaf)tween(g.leaf,g.leaf.rotation,'y',s.lockerShut?0:-1.655,true,152)
+  else tween(g.lever,g.lever.position,'y',latchUp(g.id)?.079:-.079,true,142)
+  // With reduced motion tween updates the value immediately and does not
+  // register a frame. Recompute the rendered pose and the picking matrix.
+  renderer.shadowMap.needsUpdate=true
+  invalidate()
+}
+function releaseLockerGrip(p){
+  const g=p.lockGrip
+  if(g.leaf){
+    if(g.travel<.27||g.span*g.travel<15)return cancelLockerGrip(p)
+    p.lockGrip=null
+    toggleFlag('lockerShut',s.lockerShut?'locker:open':'locker:close')
+  }else{
+    const dy=(p.sy-p.y)*(latchUp(g.id)?-1:1)
+    if(dy<Math.max(10,g.span*.31)||dy<Math.abs(p.sx-p.x))return cancelLockerGrip(p)
+    p.lockGrip=null
+    moveLatch(g.id)
+  }
+}
+
+// The three pennants are real, double-sided linen strips. UV 0 is sewn to
+// the mast. The free ends move independently only in the close-up.
+function signalCloth(g,i){
+  const weave=paint('signalHem',256,96,(ctx,w,h)=>{
+    ctx.fillStyle='#fffcf6';ctx.fillRect(0,0,w,h)
+    ctx.fillStyle='#62462319'
+    for(let i=0;i<w;i+=3)ctx.fillRect(i,0,1,h)
+    for(let i=0;i<h;i+=3)ctx.fillRect(0,i,w,1)
+    ctx.fillStyle='#3c211a24';ctx.fillRect(0,0,13,h)
+    ctx.lineWidth=1.75;ctx.strokeStyle='#35190a40';ctx.strokeRect(4,4,w-8,h-8)
+    ctx.strokeStyle='#ffffffab';ctx.setLineDash([4,3]);ctx.strokeRect(5,5,w-10,h-10)
+  })
+  const fabric=makeMat(['#e3422a',cream,'#3069a8'][i],.9,0,weave,
+    {side:T.DoubleSide,bumpMap:skin('linen'),bumpScale:.001})
+  const signal=animate(mesh(g,new T.PlaneGeometry(1,1,13,5),fabric,-.304,1.42-.107*i,0),'signalCloth')
+  signal.userData.index=i
+  shapeSignal(signal,0)
+  signal.geometry.boundingSphere=new T.Sphere(V(.115,0,0),.15)
+  signal.geometry.boundingBox=new T.Box3(V(0,-.061,-.045),V(.23,.061,.045))
+  for(const k of [-1,1])ring(g,-.31,1.42-.107*i+k*.032,0,.015,.003,brass,true)
+}
+function shapeSignal(o,t){
+  const geo=o.geometry,{position,uv}=geo.attributes,phase=o.userData.index*.89
+  for(let i=0;i<position.count;i++){
+    const u=uv.getX(i),v=uv.getY(i),f=9.7*u+.64*v+phase
+    const swell=Math.sin(f-t*2.7)*.010+Math.sin(4*u-1.6*t+phase)*.006
+    position.setXYZ(i,.228*u-Math.abs(swell)*u*.27,.087*(v-.5)+u*(.004*Math.sin(f*.61-t*1.5)-.007*u),
+      .013+u*(swell+.015))
+  }
+  position.needsUpdate=true
+  geo.computeVertexNormals()
+}
+function flutterSignals(ms){
+  if(!(model.mastZoom>0))return
+  for(const o of model.dynamic)if(o.userData.anim==='signalCloth')shapeSignal(o,ms*.001)
+}
+function rotateFresnel(ms){
+  // Use the existing glass and light. No extra light, shadow map or scene.
+  const turn=(ms/8700)%1
+  beaconGlass(true).map.offset.x=turn
+  const beam=Math.cos(TAU*turn-(lastPose?.az??yaw))
+  tidePart('beaconLight').intensity=6.21+1.23*Math.pow(Math.max(0,beam),5)
+}
+
+// The save is committed synchronously by take(). The carrier has no game
+// state and owns no textures. The first part uses the actual reward mesh,
+// then its projected silhouette gives way to the etched inventory icon.
+function prepareSeaLift(id){
+  if(!chapter||reduced||!current||!camera.isOrthographicCamera)return
+  const scene=inspection||world.scene
+  const source=(inspection?model.dynamic:world.dynamic).find(o=>{
+    const a=o.userData.anim
+    return (a==='!'+id||a.startsWith('reward:')&&a.endsWith(':'+id))&&shown(o)
+  })
+  if(!source)return
+  source.updateWorldMatrix(true,true)
+  const bounds=new T.Box3().setFromObject(source,true)
+  const center=bounds.getCenter(V()),rect=renderer.domElement.getBoundingClientRect()
+  const at=center.clone().project(camera)
+  if(Math.abs(at.x)>1||Math.abs(at.y)>1||Math.abs(at.z)>1)return
+  const mesh=source.clone()
+  source.matrixWorld.decompose(mesh.position,mesh.quaternion,mesh.scale)
+  mesh.traverse(o=>{o.castShadow=false;o.raycast=()=>{}})
+  const pivot=new T.Group()
+  mesh.position.sub(center)
+  pivot.add(mesh)
+  pivot.position.copy(center)
+  const extent=bounds.getSize(V()),height=camera.top*2
+  const diameter=Math.max(extent.x,extent.y,extent.z)*rect.height/height
+  return {id,mesh:pivot,scene,rect,at,height,diameter,
+    x:rect.left+(1+at.x)*rect.width/2,y:rect.top+(1-at.y)*rect.height/2}
+}
+function startSeaLift(lift){
+  finishSeaLift()
+  const slot=$('inventory').querySelector('[data-item="'+lift.id+'"]')
+  if(!slot)return false
+  slot.scrollIntoView({block:'nearest',inline:'nearest'})
+  const dest=slot.getBoundingClientRect()
+  if(!dest.width)return false
+  const carrier=floatingItem(lift.id,dest.width)
+  carrier.style.opacity=0
+  slot.classList.add('receiving')
+  lift.scene.add(lift.mesh)
+  seaLift={...lift,slot,carrier,dest,began:performance.now()}
+  invalidate()
+  return true
+}
+function updateSeaLift(ms,scene){
+  const g=seaLift
+  if(!g)return
+  if(g.scene!==scene||!g.slot.isConnected)return finishSeaLift()
+  const {mesh,carrier,rect,dest,slot}=g
+  const p=cap((ms-g.began)/502,0,1)
+  if(p===1){
+    finishSeaLift()
+    seaFeedback(6)
+    slot.animate([{backgroundColor:'#ba8f50',borderColor:'#ffe5ac'},{backgroundColor:'transparent'}],{duration:245,easing:'ease-out'})
+    return
+  }
+  const u=cap((p-.18)/.82,0,1)
+  const path=u*u*(3-2*u)
+  const h=cap(p/.27,0,1)
+  const lift=1-(1-h)**3
+  const dx=dest.left+dest.width/2-g.x
+  const x=g.x+dx*path+(g.x<rect.left+rect.width/2?1:-1)*Math.sin(PI*path)*Math.min(31,rect.width*.075)
+  const y=g.y+(dest.top+dest.height/2-g.y)*path-21*lift*(1-path)
+  // Keep the 3D part until it has shrunk to slot size. A short morph near
+  // the bottom masks the handover before the WebGL canvas crops the item.
+  const handover=cap((rect.bottom-g.y-50)/(dest.top+dest.height/2-g.y),.1,.75)
+  const blend=cap(path/handover,0,1)
+  const fade=cap((blend-.78)/.22,0,1)
+  if(blend<1){
+    // Lift out beyond the drawer lip before travelling down the screen.
+    // The camera is orthographic. Depth can change without altering size.
+    camera.updateMatrixWorld()
+    const z=g.at.z+(Math.max(-.94,g.at.z-.104)-g.at.z)*lift
+    const end=cap(dest.width*.82/g.diameter,.12,1.3)
+    const scale=(1-fade**3)*(1+(end-1)*blend+.095*lift*(1-blend))*camera.top*2/g.height
+    mesh.position.set(2*(x-rect.left)/rect.width-1,1-2*(y-rect.top)/rect.height,z).unproject(camera)
+    mesh.scale.setScalar(scale)
+    mesh.quaternion.setFromAxisAngle(V(0,0,1).applyQuaternion(camera.quaternion),-.16*lift)
+  }else if(mesh.visible)mesh.visible=false
+  carrier.style.opacity=String(Math.min(1,fade*1.33))
+  carrier.style.transform='translate3d('+(x-dest.width/2)+'px,'+(y-dest.width/2)+'px,0) rotate('+(-12*(1-path))+'deg) scale('+(1+.28*(1-path))+')'
 }
 
 // The stamps collected in previous editions still count. Replaying a room
@@ -19590,7 +20061,7 @@ prepareMenu()
     try{
       const cache=await caches.open('hidden-rooms-escape:' + root.pathname)
       const shell=await cache.match(root.href)
-      const chapter=await cache.match(new URL('./bindery/index.html?chapter=d902b8bc277d',root).href)
+      const chapter=await cache.match(new URL('./bindery/index.html?chapter=f073bc3bc9a7',root).href)
       offlineReady=!!chapter && !!shell && new URL(shell.url).searchParams.get('v')===build
       render()
     }catch{}
