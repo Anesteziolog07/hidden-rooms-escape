@@ -46,7 +46,7 @@ html{background:#0d1d24}
 <meta name="apple-mobile-web-app-title" content="Hidden Rooms">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="robots" content="noindex,nofollow">
-<meta name="game-build" content="0103ce70">
+<meta name="game-build" content="87511ea7">
 <link rel="manifest" href="./manifest.webmanifest?i=7d29e80f15">
 
 <style>#station{
@@ -11603,7 +11603,7 @@ function simpleKitten(root){
 function towerKeepsakes(scene,wall){
   const [north,,south]=wall
   keeperOilskin(south)
-  const mount=group(south,.49,2.716,.431)
+  const mount=interactive(group(south,.49,2.716,.431),'bell')
   const bellMetal=makeMat('#d79a4d',.29,.49)
   // Деревянная закладная, бронзовые лапки и литой кронштейн с выносом от стены.
   box(mount,0,-.071,-.365,.298,.463,.078,wood('#965932',true),.034)
@@ -12250,7 +12250,7 @@ function tideTouch(tag,x,y){
   return true
 }
 function startTide(p){
-  if(current==='light'&&s.nightLamp&&p.contact?.id==='light'){
+  if(current==='light'&&s.power&&s.dark&&s.nightLamp&&p.contact?.id==='light'){
     const dial=tidePart('tideDial')
     const {x,y}=model.item.worldToLocal(p.contact.entry.point.clone())
     if(Math.hypot(x,y-.383)>.19||motions.has(dial))return
@@ -12787,7 +12787,7 @@ function lighthouse(scene,wall) {
   shadow(scene,-.38,-.53,2.6,2.51,.02)
   animate(light(scene,-.244,1.624,.349,'#ffc076',6.859,5.478),'beaconLight')
   animate(light(scene,1.05,2.32,1.56,'#9bceff',3.412,4.389),'fillLight')
-  const surf=group(scene,.727,0,1.382,-.215)
+  const surf=interactive(group(scene,.727,0,1.382,-.215),'chartDesk')
   surf.userData.clearFor=['locker','beacon','door']
   table(surf,1.63,.917,.775)
   chartTable(surf)
@@ -12801,7 +12801,7 @@ function lighthouse(scene,wall) {
     movable(seaScroll(surf,-.042,.839+i*.004,-.36+i*.109),'roll'+i,'x',i?.231:-.161,'paper','Свиток')
   }
   batch(surf)
-  const ropes=group(north,-1.57,0,.533)
+  const ropes=interactive(group(north,-1.57,0,.533),'ropes')
   box(ropes,0,.307,0,1.119,.614,.824,walnut,.02)
   both(k=>{box(ropes,.409*k,.309,0,.069,.654,.856,iron,.014);box(ropes,0,.309,.398*k,1.145,.052,.061,brass)})
   // Соединительный кабель зрительно связывает щиток с радиостанцией.
@@ -13812,6 +13812,9 @@ function seaEnding(){
 // Осмотр неподвижной детали использует тот же объект и тот же свет, что и комната.
 // Центр по высоте и глубине, ширина и высота кадра, наклон, азимут и запас перед предметом.
 const framing = {
+  bell:[-.368,0,1.15,1.33,.092,.075,.79],
+  ropes:[.611,0,1.49,1.34,.66,.11,1.41],
+  chartDesk:[.822,0,1.86,1.35,.956,.042,1.43],
   shelf: [1.521,.12,1.906,3.257,.055,.028,1.452],
   fire: [1.157,.4,2.467,2.883,.164,.036,4.87],
   desk: [.77,.2,2.14,1.82,.362,.069,1.168],
@@ -13834,7 +13837,7 @@ const framing = {
 // Детали соседних объектов, которые видны при приближении.
 const neighbours={
   fire:['clock'], desk:['photo'],door:['toggle'],sofa:['window','lamp','plant'],
-  coffee:[], radio:['wheel','light'], chest:['diary','cup']
+  chartDesk:['log','cup','compass'], coffee:[], radio:['wheel','light'], chest:['diary','cup']
 }
 const instantTargets = new Set(['toggle','light','lamp'])
 function instant(id){
@@ -14545,12 +14548,13 @@ function alignMarkers(){
   }
 }
 function inspect(id,returnTo=null,returning=false) {
-  if(!id||instant(id))return
+  if(!id)return
+  if(!(chapter&&id==='light')&&instant(id))return
   $('hover').hidden=true
 
   previousFocus=returnTo
   const held=selected
-  selected=''
+  if(!chapter)selected=''
   const src=world.targets[id]
   const fixed=id==='window'||!!framing[id]
   const origin=lastPose
@@ -14600,7 +14604,7 @@ function inspect(id,returnTo=null,returning=false) {
   if(current==='beacon'&&s.drive&&s.optic&&s.flags&&!s.aligned&&s.filters?.join('')==='012'){
     s.aligned=true;commit('lock')
   }
-  if(held&&src)useItem(held)
+  if(!chapter&&held&&src)useItem(held)
 }
 function finishMotions(){
   for(const [o,m] of motions){
@@ -14995,7 +14999,7 @@ function loop(ms) {
   }
 }
 function nearKeepsake(){
-  return current===(chapter?'door':'fire')
+  return chapter?current==='door'||current==='bell':current==='fire'
 }
 // В маленьком макете важны видимые центры, а не только контур в несколько пикселей.
 // Повторный луч в центр не даёт выбрать вещь за мебелью или за стеной.
@@ -15138,7 +15142,7 @@ function dragStart(e) {
   if(e.button!==0||!$('shade').hidden||activeCarry||model?.leaving)return
   const x=e.clientX,y=e.clientY
   // Касание во время движения камеры не должно попадать в ещё не видимую деталь.
-  if(launch&&current&&(model.fixed||current==='clock'))return
+  if(launch&&current&&(chapter||model.fixed||current==='clock'))return
   stopApproach()
   const dial=current==='clock'&&dialPoint(x,y)
   const hand=grabHand(dial)
@@ -15164,7 +15168,7 @@ function dragStart(e) {
   const orbit=current?null:grabRoom(contact?.entry?.point)
   const held=current&&!model.fixed&&current!=='clock'?grabHeld(contact):null
   const pull=!pin&&pullAt(contact)
-  const loose=!pin&&!pull&&contact?gripLoose(contact):null
+  const loose=!pin&&!pull&&contact&&(!chapter||current)?gripLoose(contact):null
   const slop=touchScreen&&!rocker&&!hand&&tuner===null&&(!current||model.fixed)?9:5
   pointers.set(e.pointerId,{x,y,sx:x,sy:y,at:performance.now(),hand,rocker,tuner,stops:0,pull,loose,moved:false,orbit,pin,held,slop,contact})
   if(current==='wheel')startBearing(pointers.get(e.pointerId))
@@ -15319,6 +15323,7 @@ function dragEnd(e) {
     $('hover').hidden=true
     return drawCurtains()
   }
+  if(chapter&&current!=='bell'&&o?.keepsake==='bell')return inspect('bell',current||null)
   if(o?.keepsake){
     if(current==='fire'&&!model.pet){
       model.pet=true
@@ -15619,6 +15624,7 @@ const rooms = [
   {name:'Старый маяк',image:'sea',weather:'rain',subtitle:'Мыс Ветров',ending:'Мы с Сэмом вернулись в порт вместе.'}
 ]
 const names = {
+  bell:'Рында',ropes:'Бухта каната',chartDesk:'Штурманский стол',
   window:'Окно',door:'Выход',toggle:'Выключатель',shelf:'Шкаф картографа',fire:'Камин',clock:'Часы',photo:'Картина',
   coffee:'Журнальный столик',chest:'Шкатулка',desk:'Бюро',sofa:'Диван',chair:'Кресло',lamp:'Торшер',plant:'Фикус',diary:'Дневник',cup:'Чашка',
   ring:'Спасательный круг',boat:'Макет шхуны',radio:'Радиостанция',grid:'Щиток',chart:'Морская карта',compass:'Компас',
@@ -16751,6 +16757,7 @@ function openDrawer(name,pulled=null){
   commit(name+':'+(extended(name)?(pulled?'end':'open'):(pulled?'seat':'close')),pulled)
 }
 function touchModel(entry){
+  if(chapter&&selected&&current!=='grid'&&fittings[selected]?.[0]===current)return useItem(selected)
   const tag=partAt(entry),{x,y,z}=model.item.worldToLocal(entry.point.clone())
   if(current==='inlay'&&previousFocus==='chest'){
     if(side()!=='back')return flip()
@@ -16841,7 +16848,9 @@ function touchModel(entry){
       return alignHeld(0,side()==='bottom'?.695:-PI/2)
     case 'plant':
       world.targets.plant.rotation.y+=.86;turnHeld(.86,0);invalidate();fx.play('plant:lift');return
-    case 'light':return tideLight(tag,x,y)
+    case 'light':
+      if(!instant('light'))return tideLight(tag,x,y)
+      return
     case 'scope':return scopeDialog()
     case 'grid':return panelTouch(x,y,tag)
     case 'radio':{
@@ -17300,7 +17309,7 @@ function openLake(){
   $('arrival').classList.remove('away')
   const frame=lakeFrame=document.createElement('iframe')
   frame.id='lakeChapter';frame.title='Комната 01 · Дом у озера'
-  frame.src='./bindery/index.html?chapter=1d840b235f61'
+  frame.src='./bindery/index.html?chapter=04d64398801d'
   frame.onerror=()=>{if(frame===lakeFrame)unavailableLake()}
   frame.onload=()=>{
     if(frame===lakeFrame){
@@ -19570,7 +19579,7 @@ prepareMenu()
     try{
       const cache=await caches.open('hidden-rooms-escape:' + root.pathname)
       const shell=await cache.match(root.href)
-      const chapter=await cache.match(new URL('./bindery/index.html?chapter=1d840b235f61',root).href)
+      const chapter=await cache.match(new URL('./bindery/index.html?chapter=04d64398801d',root).href)
       offlineReady=!!chapter && !!shell && new URL(shell.url).searchParams.get('v')===build
       render()
     }catch{}

@@ -7161,7 +7161,6 @@ function bar(){
 }
 function inventory(which){
  if(!which||!elKey(which)||overlay)return
- handChoice=which
  hideLetter()
  if(mode==='item'){
   if(items.id===which){dropItem();selected='';bar();return}
@@ -7196,7 +7195,6 @@ function inventory(which){
 }
 function grab(name,auto=false,msg=''){
  if(!Object.hasOwn(ITEM,name)||elKey(name))return
- handChoice=''
  const field=name==='houseKey'?'key':name
  state[field]=true
  state.picked.push(name);selected=auto?name:''
@@ -7210,7 +7208,6 @@ function takeOut(what){
  const id=state.picked.indexOf(what)
  if(id!==-1)state.picked.splice(id,1)
  if(selected===what)selected=''
- if(handChoice===what)handChoice=''
  bar()
 }
 function revealRubbing(){
@@ -7371,6 +7368,7 @@ function interfaceInit(){
 // World coordinates in metres, Blender Z-up. The same objects are used at every magnification.
 const TITLES={room:'Дом у озера',mini:'Общий вид',sofa:'Диван',cat:'Облачко',table:'Чайный столик',folio:'Дневник Сэма',tea:'Чайная пара',case:'Шкатулка',press:'Под крышкой',window:'Озеро',library:'Библиотека',cabinet:'Две створки',map:'Панорама',shelfTray:'Картотека',desk:'Комод',tabletop:'Под лампой',drawer:'Верхний ящик',middleDrawer:'Средний ящик',lowerDrawer:'Нижний ящик',lowerTray:'Нижний ящик',rings:'Латунный диск',door:'Входная дверь',lock:'Замок',stand:'У порога',stove:'Камин',wheels:'Медальоны',cache:'Изразец',clock:'Часы',chair:'У камина',basket:'Дровница',exit:'Выход',deskLamp:'Зелёная лампа',books:'Книги',lamp:'Торшер',fern:'Адиантум',globe:'Глобус',plant:'Лещина',printing:'Переплётный пресс',pillow:'На сиденье'}
 const guideText={rings:'Поверни кольцо или коснись его',wheels:'Вращай кольца вокруг зверей',press:'Коснись медной створки',clock:'Стрелки можно повернуть пальцем',globe:'Проведи пальцем по глобусу',case:'Ползунки можно передвигать',pillow:'Загляни под подушку'}
+Object.assign(TITLES,{sconce:'Бра',ladder:'Лестница',overhead:'Плафон'})
 const views={
  // actor, target, eye, horizontal and vertical clearance
  sofa:['North',[-.18,-1.08,.67],[-.18,-3.04,1.36],2.65,1.14],
@@ -7397,6 +7395,9 @@ const views={
  lock:['South',[.99,-.151,1.014],[.917,-.879,1.084],.437,.456],
  stand:['South',[1.995,-.28,.616],[1.943,-1.727,1.084],.898,1.353],
  lamp:['North',[1.543,-1.149,1.43],[.558,-2.12,1.554],.939,1.00],
+ sconce:['West',[-1.60,-.275,1.807],[-1.31,-1.68,1.824],1.061,.955],
+ overhead:['Ceiling',[0,0,3.051],[0,-.897,2.13],.943,.829],
+ ladder:['libLadder',[1.534,-1.101,1.524],[1.534,-3.44,1.564],1.75,3.37],
  fern:['North',[-.981,-.102,1.205],[-.836,-.906,1.376],.562,.487],
  stove:['fireplace',[0,-.56,.993],[0,-2.862,1.244],2.462,2.06],
  wheels:['fireplace',[0,-.654,1.434],[0,-1.854,1.44],1.149,.469],
@@ -7841,6 +7842,19 @@ const items={id:'',x:0,y:0,scale:1,base:null,root:null,camera:null,world:null,fr
 const held={painting:'Картина',novel:'Переплётное дело',saucer:'Блюдце',teacup:'Фарфор',spoon:'Ложка',birchTop:'Берёзовое полено',folioLake:'Альбом',folioCedar:'Альбом',stamp:'Добрый путь'}
 const activeLabel=()=>items.id==='boarding'?(state.boarding?'Билет Сэма':'Свёрток'):held[items.id]||ITEM[items.id]?.[0]||'Осмотр'
 const heldClues={novel:'markBook',saucer:'china',painting:'painting',inlay:'reverse'}
+const pickupTime=reduced?.047:.39
+function onHeldObject(x,y){
+ const meshes=[]
+ items.root.traverseVisible(o=>{if(o.isMesh)meshes.push(o)})
+ // A tap on the backdrop must not flip the object or unwrap the key.
+ // Allow a fingertip to land just beside a thin handle or rim.
+ for(const [dx,dy] of [[0,0],[8,0],[-8,0],[0,8],[0,-8]]){
+  uvPoint.set(2*(x+dx)/W-1,1-2*(y+dy)/H)
+  cursor.setFromCamera(uvPoint,items.camera)
+  if(cursor.intersectObjects(meshes,false).length)return true
+ }
+ return false
+}
 function clonePart(name,shine=1){
  const q=actors[name].clone(true)
  q.position.set(0,0,0);q.rotation.set(0,0,0,'ZYX');q.visible=true
@@ -7912,7 +7926,7 @@ function drawHeld(){
  const a=i.size
  const span=Math.min(.79*aspect/Math.max(.0001,a.x),Math.max(.325,.946-(H<510?157:220)/H)/Math.max(a.y,.001),.88/Math.max(a.z,.01))
  const scale=span*2*cam.position.z*Math.tan(13*PI/180)
- const t=(nowS-i.since)/(reduced?.047:.39)
+ const t=(nowS-i.since)/pickupTime
  obj.position.y=(H<510?.026:.038)
  const magnify=detailScale(i)
  const elapsed=cap(nowS-(i.drawAt??nowS),1/120,.04)
@@ -8367,7 +8381,7 @@ function restart(){
  const sound=state.sound,stampEver=state.stampEver,albumEver=state.albumEver
  Object.assign(state,initial(),{sound,stampEver,stamp:stampEver,albumEver,albumRoute:albumEver?4:0})
  albumArt.paint()
- selected=handChoice='';notesSeen=true;advice='';adviceAt=0;seenAreas.clear()
+ selected='';notesSeen=true;advice='';adviceAt=0;seenAreas.clear()
  journal.reset()
  motions.clear();landings.clear();foley.hush()
  resetPieces();home(true);keep()
@@ -8462,7 +8476,6 @@ function purr(){
  lidAtTouch=lidPosition;catState=s.cat%2?'meow':'purr';patted=nowS
  s.cat=1-(s.cat%2)
  noise(catState,'cloud',1)
- if(mode!=='cat')refocus('cat',.36)
  keep()
 }
 function shade(){
@@ -8833,13 +8846,29 @@ function contextFor(hit){
  }
  if(inside(o,'library'))return 'library'
  if(inside(o,'clock')||inside(o,'fireplace'))return 'stove'
+ if(inside(o,'stand'))return 'stand'
  if(inside(o,'threshold')||id==='passage')return 'door'
  if(inside(o,'settee')||id==='amber')return 'sofa'
- if(inside(o,'stand'))return 'stand'
  if(inside(o,'armchair'))return 'chair'
  if(inside(o,'fuel'))return 'basket'
  if(['editionBig','editionMid','novel'].includes(id))return 'books'
  return ''
+}
+// A tap that frames a subject ends there. Only a fresh tap *in that view*
+// may operate it, including when a neighbouring object is visible behind it.
+const closeSubjects={
+ deskLamp:['bankLamp','pullChain'],
+ lamp:['floorShade','readingLamp','shadeArm','readingCord'],
+ sconce:['sconce','sconceShade','sconcePull'],
+ overhead:['opal'],
+ ladder:['libLadder'],
+ cat:['cloud'],
+ fern:['fern','fronds']
+}
+const subjectView=Object.fromEntries(Object.entries(closeSubjects).flatMap(([view,ids])=>ids.map(id=>[id,view])))
+const approachFrom={
+ deskLamp:['desk','tabletop'],lamp:['sofa'],sconce:['chair'],
+ ladder:['library'],cat:['sofa','pillow','table'],fern:['sofa']
 }
 function use(hit){
  const s=state
@@ -8849,15 +8878,26 @@ function use(hit){
  const inFront=name=>A[name].worldToLocal(point.clone())
  const atHome=browseMode()
  if(id==='leftSilk'||id==='rightSilk')return shade()
- if(['lightSwitch','switchPlate','opal'].includes(id))return light(id)
+ if(['lightSwitch','switchPlate'].includes(id))return light(id)
  if(id==='panorama'||id==='casement'){
   if(centralGlass(hit)&&(atHome||['sofa','fern','lamp'].includes(mode)))return refocus('window')
   return
  }
+ const subject=subjectView[id]
+ if(subject&&mode!==subject){
+  if(atHome||approachFrom[subject]?.includes(mode))refocus(subject)
+  return
+ }
+ if(closeSubjects[mode]&&subject!==mode)return
+ if(subject==='deskLamp')return light(id)
+ if(subject==='lamp')return light('floorShade')
+ if(subject==='sconce')return light('sconce')
+ if(subject==='overhead')return light('opal')
+ if(subject==='ladder')return ladder()
+ if(subject==='cat')return purr()
  const root=contextFor(hit)
  if(id==='library'&&!root)return
- if(selected&&(!atHome||handChoice===selected)&&applyItemTo(selected,hit))return
- if(atHome&&root&&id!=='libLadder')return refocus(root)
+ if(atHome&&root)return refocus(root)
  if(!atHome&&root&&root!==mode&&!historyPath.includes(root))return
  if(!atHome&&root&&mode!==root){
   // Don't dive through the side of another object at the edge of a close-up.
@@ -8871,10 +8911,8 @@ function use(hit){
    if(!active.some(k=>inside(A[id],k)))return
   }
  }
- if(['sconce','sconceShade','sconcePull'].includes(id))return light('sconce')
- if(id==='cloud')return purr()
- if(id==='fern'||id==='fronds'){
-  if(mode!=='fern')refocus('fern')
+ if(selected&&!atHome&&applyItemTo(selected,hit))return
+ if(subject==='fern'){
   const leaves=A.fronds
   foley.play('leaves')
   ping('fronds',1.927,(_,t)=>{
@@ -8891,10 +8929,6 @@ function use(hit){
  if(['presswork','pressSignatures','pressHead','nutL','nutR','printed'].includes(id)){
   if(mode==='printing')return usePress(id,inFront('presswork'))
   return refocus('printing')
- }
- if(['floorShade','readingLamp','shadeArm','readingCord'].includes(id)){
-  if(mode==='lamp'||id==='floorShade'||id==='readingCord')return light('floorShade')
-  return refocus('lamp')
  }
  if(id==='oliveCushion'||(id==='amber'&&!s.moved)){
   s.moved=!s.moved;cushion(.895);foley.play('pillow');keep()
@@ -8935,7 +8969,6 @@ function use(hit){
   return noise(id==='stand'?'copper':'umbrella',id)
  }
  if(id==='painting'||id==='hanging')return showItem('painting')
- if(id==='bankLamp'||id==='pullChain')return light(id)
  if(['machine','iris0','iris1','iris2','irisEye','northNeedle'].includes(id)){
   if(mode!=='rings')return refocus('rings')
   if(id==='irisEye')return state.calibrated?refocus('desk'):say('pin','Нужные знаки должны встретиться под стрелкой.','machine')
@@ -8963,7 +8996,6 @@ function use(hit){
   if(mode!=='clock')return refocus('clock')
   return clickClock(id,inFront('clock'))
  }
- if(id==='libLadder')return ladder()
  if(['libGlobe','libAxis'].includes(id)){
   if(mode!=='globe')return refocus('globe')
   return spinGlobe()
@@ -9060,13 +9092,15 @@ function unselect(){if(selected){selected='';bar();foley.play('inventory',{volum
 ;
 // Both input methods resolve the same physical receiver. None of the
 // inventory gestures dispatch a second click or simulate a puzzle result.
-let carrying=null, consumedDrop=false, handChoice=''
+let carrying=null, consumedDrop=false
 function applyItemTo(name,hit,drop=false){
  if(!name||!elKey(name)||!hit||overlay||ending||mode==='item')return false
  const {id}=hit,o=A[id],s=state
  function accept(view,run){
   if(mode!==view){
-   if(!drop&&handChoice!==name)return false
+   // Selecting a tool never skips an inspection step. A deliberate drag
+   // has its own receiver and already supplies both the tool and the target.
+   if(!drop)return false
    if(browseMode()){
     const root=contextFor(hit)
     if(root&&root!==view){
@@ -9076,7 +9110,7 @@ function applyItemTo(name,hit,drop=false){
    }
    refocus(view)
   }
-  selected=name;handChoice='';run();bar();requestPaint()
+  selected=name;run();bar();requestPaint()
   return true
  }
  if(name==='crank'&&inside(o,'clock')&&!s.wound)return accept('clock',wind)
@@ -9226,7 +9260,7 @@ function touchAt(x,y){
   if(s.inserted)reach('insertedKey','exitKeyhole',0,-.117,0,29*ratio,.052)
   for(const x0 of [-.155,-.106,-.055,0])reach('exitHandle','exitHandle',x0,-.074,0,mode==='lock'?25*ratio:21*ratio,.05)
  }
- if(home||mode==='chair'){
+ if(home||mode==='chair'||mode==='sconce'){
   for(const z of [-.133,-.216,-.314])reach('sconcePull','sconcePull',0,0,z,18*ratio,.054)
   reach('sconceShade','sconceShade',0,0,0,22*ratio,.19)
  }
@@ -9257,7 +9291,7 @@ function touchAt(x,y){
    for(const z of [.244,.299])reach(knob,knob,0,0,z,21*ratio,.05)
   }
  }
- if(home||onDesk){
+ if(home||onDesk||mode==='deskLamp'){
   // The brass instrument is seen almost edge-on from across the room.
   if(home||mode==='desk'||mode==='tabletop')reach('machine','machine',0,0,.037,23*ratio,.082)
   if(id!=='deskCatch')reach('pullChain','pullChain',0,0,-.006,18*ratio,.07)
@@ -9325,6 +9359,8 @@ function rotary(x,y,o){
 function pointDist(){const [a,b]=fingers.values();return a&&b?Math.max(1,Math.hypot(a[0]-b[0],a[1]-b[1])):1}
 function beginDrag(e){
  if(overlay||ending||carrying||motions.has('unpack')||e.button>0||mode==='folio'||mode==='window')return
+ // Never let a finger placed during a focus move act on the arriving view.
+ if(travel||mode==='item'&&items.drawAt-items.since<pickupTime)return
  if(e.cancelable)e.preventDefault()
  viewport.setPointerCapture(e.pointerId)
  fingers.set(e.pointerId,[e.clientX,e.clientY])
@@ -9335,7 +9371,6 @@ function beginDrag(e){
   return
  }
  const x=e.clientX,y=e.clientY
- if(mode==='item')motions.delete('flip')
  // Room rotation doesn't need a 400k triangle ray cast on every pointerdown.
  const deferred=mode==='room'||['table','tea','sofa','pillow','library','stove','door'].includes(mode)
  const hit=mode==='item'||deferred?null:touchAt(x,y)
@@ -9397,6 +9432,7 @@ function dragMotion(e){
  if(!q.moved&&Math.hypot(dx,dy)<7)return
  if(!q.moved){
   q.moved=true
+  if(mode==='item')motions.delete('flip')
   q.h=Math.abs(dx)>Math.abs(dy)*1.44
   q.v=Math.abs(dy)>Math.abs(dx)*1.7
   hideLetter();cue('');toast('')
@@ -9469,8 +9505,11 @@ function finishDrag(e){
  if(e.type!=='pointerup'){cancelTool();drag=null;return}
  drag=null
  if(!q.moved){
-  if(mode==='item'){if(!albumArt.tap(...q.start))flipItem();return}
-  if(travel&&nowS-travel.at<travel.span*.75)return
+  if(mode==='item'){
+   if(onHeldObject(...q.start)&&!albumArt.tap(...q.start))flipItem()
+   return
+  }
+  if(travel)return
   return use(q.deferred?touchAt(...q.start):q.hit)
  }
  const dx=q.last[0]-q.start[0],dy=q.last[1]-q.start[1]
@@ -9530,7 +9569,7 @@ function cadence(){
  if(mode==='item'){
   // A slow screen may skip the last scheduled animation tick. Only
   // stop once the full-size pose has actually reached the canvas.
-  if(items.drawAt-items.since<(reduced?.047:.39)||items.fitted!==detailScale(items))return 60
+  if(items.drawAt-items.since<pickupTime||items.fitted!==detailScale(items))return 60
   return 0
  }
  const catActive=mode==='cat'||mode==='sofa'||mode==='table'||browseMode()
