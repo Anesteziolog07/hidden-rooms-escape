@@ -5940,7 +5940,8 @@ function frame(){
  if(heldRoot&&heldRoot===backdropOwner)return copyBackdrop()
  if(heldRoot)backdrop.setSize(Math.ceil(sz.x/2),Math.ceil(sz.y/2))
  backdropOwner=heldRoot
- u.moving.value=typeof travel!=='undefined'&&(travel||motions.has('spin')||drag?.moved||multi)?1:0
+ u.moving.value=typeof travel!=='undefined'&&(travel||motions.has('spin')||drag?.moved||multi||
+  (mode==='desk'||mode==='library')&&motions.size)?1:0
  u.zNear.value=camera.near;u.zFar.value=camera.far;u.held.value=mode==='item'?1:0;u.aspect.value=camera.aspect;u.invLens.value.set(1/camera.projectionMatrix.elements[0],1/camera.projectionMatrix.elements[5])
  renderer.setRenderTarget(mainTarget)
  renderer.render(scene,camera)
@@ -6296,9 +6297,9 @@ const foley=(()=>{
   }
  }
  const anchors={
-  lidLift:'case',spineShift:'cabinet',velvetLift:'lowerTray',leaves:'fern',twigs:'plant',pillow:'pillow',leather:'sofa',cup:'tea',clockTick:'clock',clockOpen:'clock',
+  lidLift:'case',spineShift:'cabinet',velvetLift:'desk',leaves:'fern',twigs:'plant',pillow:'pillow',leather:'sofa',cup:'tea',clockTick:'clock',clockOpen:'clock',
   ringWin:'desk',ring:'rings',ladder:'ladder',globe:'globe',mount:'wheels',tile:'wheels',release:'cache',hinge:'cache',
-  doorHandle:'lock',doorOpen:'door',keyTurn:'cabinet',pin:'map',lift:'lowerTray',bookIn:'shelfTray'
+  doorHandle:'lock',doorOpen:'door',keyTurn:'cabinet',pin:'map',lift:'library',bookIn:'library'
  }
  function effectPan(id){
   if(mode==='item'||mode==='folio')return
@@ -7671,7 +7672,7 @@ function interfaceInit(){
 
 ;
 // World coordinates in metres, Blender Z-up. The same objects are used at every magnification.
-const TITLES={room:'Дом у озера',mini:'Общий вид',sofa:'Диван',cat:'Облачко',table:'Чайный столик',folio:'Дневник Сэма',tea:'Чайная пара',case:'Шкатулка',press:'Под крышкой',window:'Озеро',library:'Библиотека',cabinet:'Две створки',map:'Панорама',shelfTray:'Картотека',desk:'Комод',tabletop:'Под лампой',drawer:'Верхний ящик',middleDrawer:'Средний ящик',lowerDrawer:'Нижний ящик',lowerTray:'Нижний ящик',rings:'Латунный диск',door:'Входная дверь',lock:'Замок',stand:'У порога',stove:'Камин',wheels:'Медальоны',cache:'Изразец',clock:'Часы',chair:'У камина',basket:'Дровница',exit:'Выход',deskLamp:'Зелёная лампа',books:'Книги',lamp:'Торшер',fern:'Адиантум',globe:'Глобус',plant:'Лещина',printing:'Переплётный пресс',pillow:'На сиденье'}
+const TITLES={room:'Дом у озера',mini:'Общий вид',sofa:'Диван',cat:'Облачко',table:'Чайный столик',folio:'Дневник Сэма',tea:'Чайная пара',case:'Шкатулка',press:'Под крышкой',window:'Озеро',library:'Библиотека',cabinet:'Две створки',map:'Панорама',desk:'Комод',tabletop:'Под лампой',rings:'Латунный диск',door:'Входная дверь',lock:'Замок',stand:'У порога',stove:'Камин',wheels:'Медальоны',cache:'Изразец',clock:'Часы',chair:'У камина',basket:'Дровница',exit:'Выход',deskLamp:'Зелёная лампа',books:'Книги',lamp:'Торшер',fern:'Адиантум',globe:'Глобус',plant:'Лещина',printing:'Переплётный пресс',pillow:'На сиденье'}
 const guideText={rings:'Поверни кольцо или коснись его',wheels:'Вращай кольца вокруг зверей',press:'Коснись медной створки',clock:'Стрелки можно повернуть пальцем',globe:'Проведи пальцем по глобусу',case:'Ползунки можно передвигать',pillow:'Загляни под подушку'}
 Object.assign(TITLES,{sconce:'Бра',ladder:'Лестница',overhead:'Плафон',picture:'Картина'})
 const views={
@@ -7683,20 +7684,18 @@ const views={
  tea:['teaTable',[.429,-.012,.536],[.42,-.57,1.138],.558,.403],
  case:['coffer',[0,-.039,.101],[.008,-.676,.485],.41,.295],
  press:['coffer',[0,.012,.09],[0,-.167,.694],.398,.338],
- desk:['bureau',[0,-.43,.702],[.06,-2.035,1.39],1.50,1.59],
+ // One sightline per piece of furniture, including every rail position.
+ desk:['bureau',[0,-.55,.72],[.028,-2.27,2.763],1.50,1.59],
  deskLamp:['bureau',[-.38,-.393,1.172],[-.32,-1.351,1.37],.59,.67],
  // Aim at the wall, not the moving frame. Keep the lamp and chest in view.
  picture:['South',[-1.13,-.096,1.91],[-.86,-2.62,1.94],2.04,1.49],
  tabletop:['bureau',[.016,-.391,1.011],[0,-1.62,1.977],1.416,.966],
- drawer:['bureau',[0,-.79,.766],[.008,-1.61,2.106],1.148,.815],
- middleDrawer:['bureau',[0,-.79,.548],[.008,-1.61,1.888],1.148,.815],
- lowerDrawer:['bureau',[0,-.79,.33],[.008,-1.61,1.67],1.148,.815],
  rings:['machine',[0,-.001,.032],[0,-.104,.856],.506,.515],
- library:['library',[0,-.53,1.30],[0,-2.578,1.46],2.09,2.01],
- cabinet:['library',[-.327,-.568,1.45],[-.327,-2.37,1.526],1.355,1.097],
+ // Both wings fit before they move. The same angle exposes the tray and
+ // the recess under the raised books, even when both are open together.
+ library:['library',[-.118,-.545,1.22],[-.118,-2.81,2.38],2.51,2.15],
+ cabinet:['library',[-.327,-.568,1.45],[-.327,-3.299,1.526],2.13,1.097],
  map:['library',[-.327,-.313,1.17],[-.327,-1.507,1.194],1.018,.4],
- shelfTray:['library',[0,-.839,.784],[.02,-1.73,2.54],1.94,.99],
- lowerTray:['library',[0,-.839,.436],[.02,-1.73,2.192],1.94,.99],
  globe:['library',[.558,-.38,1.436],[.629,-1.487,1.489],.647,.96],
  door:['South',[.725,-.12,1.278],[.63,-2.70,1.37],2.136,2.76],
  lock:['South',[.99,-.151,1.014],[.917,-.879,1.084],.437,.456],
@@ -7719,7 +7718,7 @@ const views={
 }
 const browseMode=()=>mode==='room'||mode==='mini'
 let theta=0,pitch=0,zoom=1,mini=false,spin=0,rise=0,slideX=0,slideY=0
-const miniPitch=.553,drawerViews=['drawer','middleDrawer','lowerDrawer'],libraryViews=['shelfTray','lowerTray']
+const miniPitch=.553
 const viewHistory=new Map()
 function rememberView(){
  viewHistory.set(mode,{theta,pitch,zoom,spin,rise,slideX,slideY})
@@ -7787,16 +7786,7 @@ function pov(){
   return aimCamera(eye,eye.clone().add(toward),2*Math.atan(Math.tan(fov*PI/360)/zoom)*180/PI)
  }
  if(!views[mode])return {p:camera.position.clone(),q:camera.quaternion.clone(),f:camera.fov}
- let [g,at,from,w,h]=views[mode]
- if(mode==='cabinet'||mode==='library'){
-  // Keep the outside handles in the crop as the leaves swing forward.
-  const k=sm(cap(Math.max(Math.abs(A.libL.rotation.z),Math.abs(A.libR.rotation.z))/1.8326))
-  const wide=mode==='library'
-  const mix=(a,b)=>a.map((v,i)=>lerp(v,b[i],k))
-  if(wide)at=mix(at,[-.118,-.53,1.3])
-  from=mix(from,wide?[-.118,-3.25,1.56]:[-.327,-3.299,1.526])
-  w=lerp(w,wide?2.59:2.13,k)
- }
+ const [g,at,from,w,h]=views[mode]
  const origin=local(g,...at),eye=local(g,...from),offset=eye.clone().sub(origin)
  const axis=Z.clone().cross(offset).normalize()
  const length=offset.length()
@@ -8689,7 +8679,7 @@ function dressing(){
  if(liningPose)return
  const floor=A.folioDrawer
  const pocket=group('invitation',floor)
- pocket.position.set(.248,-.409,.4887);pocket.rotation.z=-.064;remember(pocket)
+ pocket.position.set(.248,-.381,.4887);pocket.rotation.z=-.064;remember(pocket)
  function add(parent,geo,material,x,y,z){
   const o=new T.Mesh(geo,material)
   o.position.set(x,y,z);parent.add(o);return o
@@ -8746,20 +8736,19 @@ function dressing(){
   }
   pos.needsUpdate=dye.needsUpdate=true
   geo.computeBoundingBox();geo.computeBoundingSphere()
-  loop.position.set(.25,feed+.126-.166*sm(t/.55),.501+.05*sm(t/.34))
+  loop.position.set(.25,feed+.19-.23*sm(t/.55),.501+.05*sm(t/.34))
   loop.rotation.x=.15+.41*Math.sin(PI*t)
   pocket.visible=t>.089
  }
 }
-function foldLining(amount,seconds,preparing=false){
- if(!liningPose){
-  if(!preparing&&!state.drawers[1]&&!amount)return
-  dressing()
- }
+function foldLining(amount,seconds){
+ // resetPieces runs under the cover. Build both paper faces and the
+ // woven fabric there, never on a player's first finger-down.
+ if(!liningPose)dressing()
  limb('lining',amount,seconds,liningPose)
 }
 function toggleLining(){
- if(mode!=='middleDrawer'||!state.drawers[1]||motions.has('lining'))return
+ if(mode!=='desk'||!state.drawers[1]||motions.has('lining'))return
  state.lining=!state.lining
  foldLining(Number(state.lining),.52)
  noise('velvetLift','hemPull',state.lining?1:.76);keep()
@@ -8800,6 +8789,18 @@ function stopClasp(){
  for(const n of ['release','lidBreath'])landings.delete(n)
  motions.delete('lidSpring')
 }
+// Measure the rail in this view. The lip of the pulled drawer is nearer
+// than the closed lip, so screen distance is not linear in rail travel.
+function grabRail(q){
+ const rail=A[q.id],parent=rail.parent
+ const axis=local(parent,0,-q.depth,0).sub(local(parent))
+ const shut=q.hit.point.clone().addScaledVector(axis,-q.startAt)
+ const open=shut.clone().add(axis)
+ q.closedZ=-shut.clone().applyMatrix4(camera.matrixWorldInverse).z
+ q.openZ=-open.clone().applyMatrix4(camera.matrixWorldInverse).z
+ q.screenRun=Math.max(32,screen(open)[1]-screen(shut)[1])
+ q.screenAt=q.startAt*q.openZ/lerp(q.closedZ,q.openZ,q.startAt)
+}
 function grip(q){
  const {id,hit}=q,s=state
  if(mode==='lock'&&s.inserted&&!s.turned&&keySurface(id)&&!motions.has('insert')&&!motions.has('insertedKey')){
@@ -8814,25 +8815,23 @@ function grip(q){
   q.at=q.startAt=Number(q.open);q.blocked=q.open&&s.order.length>0
  }else if(mode==='cabinet'&&s.left&&s.right&&!s.lifted&&/^libBook[0-3]$/.test(id)&&!booksBusy()){
   q.tool='brush';q.brushed=-1
- }else if(mode==='middleDrawer'&&s.drawers[1]&&(id==='velvetTab'||id==='hemPull')&&!motions.has('lining')){
+ }else if(mode==='desk'&&s.drawers[1]&&(id==='velvetTab'||id==='hemPull')&&!motions.has('lining')&&!motions.has(NICK[1])){
   q.tool='cloth';q.at=q.startAt=Number(s.lining)
- }else if(outerFace(hit)&&!motions.has(id)){
+ }else if(outerFace(hit)){
   const i=id==='deskCatch'&&s.desk?0:NICK.indexOf(id),j=['libDrawer0','libDrawer1'].indexOf(id)
-  const desk=i>=0&&(mode==='desk'||mode===drawerViews[i])
-  const shelf=j>=0&&(mode==='library'||mode===libraryViews[j])&&!motions.has('libLadder')
+  const desk=i>=0&&mode==='desk'
+  const shelf=j>=0&&mode==='library'&&!motions.has('libLadder')
   if(!desk&&!shelf)return
-  if(i===0&&id==='deskCatch'){
-   if(motions.has(NICK[i]))return
-   q.id=NICK[i]
-  }
+  if(i===0&&id==='deskCatch')q.id=NICK[i]
   const bins=desk?s.drawers:s.shelfDrawers
   q.tool='drawer';q.index=desk?i:j;q.shelf=shelf;q.open=bins[q.index]
   q.blocked=!q.open&&(desk&&!i&&!s.desk||bins.slice(0,q.index).some(Boolean))
-  // A slow pull exposes the bottom before the player lets go. Build it
-  // once, on a valid grip, while the front still hides its contents.
-  if(desk&&i===1&&!q.blocked&&!liningPose)foldLining(Number(s.lining),0,true)
   q.depth=shelf?.395:.36
   q.at=q.startAt=cap(-(mechanism[q.id]||0)/q.depth)
+  // Catch a sliding drawer at its visible position, even before the
+  // initial tap animation is over. Cancellation resumes its saved detent.
+  q.caught=!q.blocked&&motions.delete(q.id)
+  grabRail(q)
  }
 }
 function feelSpine(q,x,y){
@@ -8882,7 +8881,8 @@ function moveGrip(q,x,y,dx,dy){
   q.at=cap(q.startAt+q.dir*dx/cap(.257*unit,71,139))
   if(!q.blocked)joint(q.id,1.8326*q.dir*q.at,0)
  }else if(q.tool==='drawer'){
-  q.at=cap(q.startAt+dy/cap(.247*unit,68,124))
+  const u=cap(q.screenAt+dy/q.screenRun)
+  q.at=u*q.closedZ/lerp(q.openZ,q.closedZ,u)
   if(!q.blocked)slide(q.id,-q.depth*q.at,0)
  }else return false
  return true
@@ -8900,8 +8900,11 @@ function releaseGrip(q,cancel=false){
   if(turn)hinge(id,!q.open)
   else if(!q.blocked)joint(id,q.startAt*1.8326*q.dir,.212)
  }else if(q.tool==='drawer'){
-  if(turn)q.shelf?shelfDrawer(q.index):deskDrawer(q.index)
-  else if(!q.blocked)slide(id,-q.depth*q.startAt,.222)
+  const detent=q.caught?Number(q.open):q.startAt
+  const towardOther=q.open?q.startAt-q.at:q.at-q.startAt
+  const threshold=q.caught?Math.min(.32,.5*(q.open?q.startAt:1-q.startAt)):.32
+  if(!cancel&&towardOther>threshold)q.shelf?shelfDrawer(q.index):deskDrawer(q.index)
+  else if(!q.blocked)slide(id,-q.depth*detent,.1+.30*Math.abs(detent-q.at))
  }else if(q.tool==='cloth'){
   if(turn)toggleLining()
   else foldLining(q.startAt,.236)
@@ -9369,8 +9372,21 @@ function finishProps(){
  const keeper=new T.Mesh(new T.BoxGeometry(.061,.007,.015),new T.MeshBasicMaterial({color:0xac6d38}))
  latch.add(keeper)
  // Position loose pieces towards the middle of the felt, past the raised lip.
- for(const [name,y] of [['crank',-.36],['rim',-.36],['stamp',-.284]]){
-  A[name].position.y=y;remember(A[name])
+ for(const name of ['crank','rim']){
+  A[name].position.y=-.36;remember(A[name])
+ }
+ // The archival drawer has a shallow card tray. Keep the papers on its
+ // lining so that the lip never hides them from the stationary camera.
+ const level=.836
+ const tray=new T.Mesh(new T.BoxGeometry(1.64,.375,level-.67),
+  new T.MeshBasicMaterial({color:0x416258}))
+ tray.position.set(0,-.353,(level+.67)/2)
+ tray.name='libDrawer0 / felt';A.libDrawer0.add(tray)
+ for(const [i,name] of ['stamp','filing0','filing1','filing2'].entries()){
+  const paper=A[name]
+  paper.position.y=i?-.343:-.309
+  paper.position.z=level+(i?.0015+(i-1)*.003:.0007)
+  remember(paper)
  }
  A.stamp.scale.multiplyScalar(1.19)
  // A line of linked brass beads and a fluted walnut acorn below the shade.
@@ -9569,15 +9585,13 @@ function deskDrawer(j){
   return rattleDrawer()
  }
  const a=state.drawers,n=NICK[j]
- if(motions.has(n))return
+ // A tap on a moving handle can reverse the slide from its current
+ // position. Never queue another camera move or wait out a full cycle.
  if(!a[j]&&a.slice(0,j).some(Boolean))return cue('Задвинь ящик над ним за ручку')
  a[j]=!a[j]
- if(j===1&&a[j])foldLining(Number(state.lining),0)
  const goal=a[j]?-.36:0
- slide(n,goal,.134+.376*cap(Math.abs(goal-(mechanism[n]||0))/.36));noise(j===0?(a[j]?'drawerOpen':'drawerClose'):(a[j]?'lowOpen':'lowClose'),n)
+ slide(n,goal,.112+.302*cap(Math.abs(goal-(mechanism[n]||0))/.36));noise(j===0?(a[j]?'drawerOpen':'drawerClose'):(a[j]?'lowOpen':'lowClose'),n)
  keep()
- if(a[j])refocus(drawerViews[j],.64)
- else if(mode===drawerViews[j])back()
 }
 function wind(){
  if(state.wound)return
@@ -9694,12 +9708,10 @@ function readMap(look=false){
 function shelfDrawer(j){
  if(motions.has('libLadder'))return
  const q=state.shelfDrawers
- if(motions.has('libDrawer'+j))return
  if(!q[j]&&j&&q[0])return cue('Задвинь ящик над ним за ручку')
- q[j]=!q[j];keep();slide('libDrawer'+j,q[j]?-.395:0,.6)
+ const id='libDrawer'+j,goal=q[j]?0:-.395
+ q[j]=!q[j];keep();slide(id,goal,.126+.329*cap(Math.abs(goal-(mechanism[id]||0))/.395))
  noise(j?(q[j]?'libLowOpen':'libLowClose'):(q[j]?'cardOpen':'cardClose'),'libDrawer'+j)
- if(q[j])refocus(libraryViews[j],.67)
- else if(mode===libraryViews[j])back()
 }
 function ladder(){
  if(state.left||state.right||state.shelfDrawers.some(Boolean)||motions.has('libL')||motions.has('libR')||motions.has('libDrawer0')||motions.has('libDrawer1'))return say('clasp','Лестнице мешают открытые створки или ящики.','libLadder')
@@ -9882,6 +9894,7 @@ function outerFace(hit){
  if(id==='deskCatch')return true
  if(id==='lid')return p.z>.014&&(normal?.z??0)>.5
  if(!(id.startsWith('libDrawer')||NICK.includes(id)))return false
+ if(hit.face==='pull')return true
  // Correct for the bow of the walnut front. The top rail and inner liner
  // remain inert, even if the ray intersects the front on its way out.
  return p.y<-(id.startsWith('libDrawer')?.583:.555) &&
@@ -9967,8 +9980,8 @@ function use(hit){
   // Don't dive through the side of another object at the edge of a close-up.
   if(root==='table'&&mode==='tea'&&!['teacup','saucer','porcelainMark','porcelainPrint','spoon'].includes(id))return
   if(root==='table'&&['case','press'].includes(mode)&&!inside(A[id],'coffer'))return
-  if(drawerViews.includes(mode)&&!inside(A[id],NICK[drawerViews.indexOf(mode)]))return
-  if(libraryViews.includes(mode)&&!inside(A[id],'libDrawer'+libraryViews.indexOf(mode)))return
+  if(root==='desk'&&NICK.some(name=>inside(A[id],name)))return
+  if(root==='library'&&['libDrawer0','libDrawer1'].some(name=>inside(A[id],name)))return
   if(root==='library'&&mode==='cabinet'&&(id==='libLadder'||id.startsWith('libDrawer')||id==='libGlobe'))return
   if(root==='stove'&&['clock','printing','wheels','cache','plant'].includes(mode)){
    const active={clock:['clock'],printing:['presswork'],wheels:['seal0','seal1','seal2'],cache:['firePocket','inlay'],plant:['hazel']}[mode]
@@ -10039,14 +10052,11 @@ function use(hit){
   return say('pin','Неподвижная стрелка указывает на верхний ряд.','machine')
  }
  if(id==='rim'||id==='crank'){
-  if(s.drawers[0]&&mode==='drawer')return getPart(id)
-  if(s.drawers[0])return refocus('drawer')
-  return getCloser('desk')
+  if(mode==='desk'&&s.drawers[0]&&!motions.has(NICK[0]))return getPart(id)
+  return
  }
  if(['hemPull','velvetTab','invitation'].includes(id)){
-  if(!s.drawers[1])return
-  if(mode==='desk')return refocus('middleDrawer')
-  if(mode!=='middleDrawer'||motions.has('lining'))return
+  if(mode!=='desk'||!s.drawers[1]||motions.has(NICK[1])||motions.has('lining'))return
   if(id==='invitation')return s.lining?showItem(id):undefined
   return toggleLining()
  }
@@ -10054,7 +10064,6 @@ function use(hit){
  if(NICK.includes(id)){
   const j=NICK.indexOf(id)
   if(outerFace(hit))return deskDrawer(j)
-  if(s.drawers[j]&&mode==='desk')return refocus(drawerViews[j])
   return
  }
  if(id==='bureau'){
@@ -10071,13 +10080,12 @@ function use(hit){
   return spinGlobe()
  }
  if(id==='stamp'&&s.shelfDrawers[0]&&!s.stamp){
-  if(mode!=='shelfTray')return refocus('shelfTray')
+  if(mode!=='library'||motions.has('libDrawer0'))return
   A.stamp.visible=false;grab('blank',true);return showItem('blank',true)
  }
  if(id.startsWith('libDrawer')||id.startsWith('filing')){
   const j=id==='libDrawer1'?1:0
   if(outerFace(hit))return shelfDrawer(j)
-  if(s.shelfDrawers[j]&&mode==='library')return refocus(libraryViews[j])
   return
  }
  if(id==='libL'||id==='libR'||id==='cabinetSlot'){
@@ -10307,11 +10315,38 @@ function onShow(obj){
  for(let q=obj;q;q=q.parent)if(!q.visible)return false
  return true
 }
+// Drawer handles face large, dense wood meshes behind them. Use the
+// nearest possible hit on each world box to skip fully occluded triangles.
+// The final face, normal and touch point still come from the original mesh.
+const pickBounds=new T.Box3(),pickEntry=v3()
+function furnitureHit(targets,dir){
+ const queue=[]
+ for(const mesh of targets){
+  const box=mesh.geometry.boundingBox
+  let t=0
+  if(box&&!mesh.isInstancedMesh&&!mesh.isSkinnedMesh&&!mesh.morphTargetInfluences){
+   pickBounds.copy(box).applyMatrix4(mesh.matrixWorld)
+   if(!pickBounds.containsPoint(dir.origin)){
+    if(!dir.intersectBox(pickBounds,pickEntry))continue
+    t=dir.origin.distanceTo(pickEntry)
+   }
+  }
+  queue.push({mesh,t})
+ }
+ queue.sort((a,b)=>a.t-b.t)
+ let near
+ for(const {mesh,t} of queue){
+  if(near&&t>near.distance+.00001)break
+  const hit=cursor.intersectObject(mesh,false)[0]
+  if(hit&&(!near||hit.distance<near.distance))near=hit
+ }
+ return near
+}
 function touchAt(x,y){
  scene.updateMatrixWorld(true)
  const dir=ray(x,y),targets=[]
  scene.traverseVisible(o=>{if(o.isMesh&&o.material?.name!=='glass')targets.push(o)})
- const near=cursor.intersectObjects(targets,false)[0]
+ const near=mode==='desk'||mode==='library'?furnitureHit(targets,dir):cursor.intersectObjects(targets,false)[0]
  if(!near)return null
  let obj=near.object
  while(obj&&!obj.userData.actor)obj=obj.parent
@@ -10335,7 +10370,28 @@ function touchAt(x,y){
  }
  const s=state
  const home=browseMode(),ratio=Math.max(1,Math.min(W,H)/655)
- const onDesk=['desk','tabletop','drawer'].includes(mode)
+ const onDesk=mode==='desk'||mode==='tabletop'
+ // A fingertip through the loop of a brass handle can hit the thin rail
+ // between fronts or even the floor. Match only such gaps, within the
+ // projected handle. Never borrow the lining, contents or another front.
+ if((mode==='desk'||mode==='library')&&
+    (id===(mode==='desk'?'bureau':'library')||id==='Floor'||id==='kashan'||id==='libLadder')){
+  const desk=mode==='desk',rails=desk?NICK:['libDrawer0','libDrawer1']
+  for(const [j,name] of rails.entries()){
+   if(j&&(desk?s.drawers:s.shelfDrawers).slice(0,j).some(Boolean))continue
+   for(const side of [-1,1]){
+    const cx=side*(desk?.308:.46)
+    const z=desk?.782-.218*j:.797-.348*j
+    // Sample the hanging loop and both mounting posts in local space.
+    for(const offset of [-.061,0,.061]){
+     const x0=cx+offset
+     const y0=desk?-.671+.033*(1-Math.cos(PI*.92*x0/.553))-.047:-.662
+     reach(name,name,x0,y0,z-(offset?.011:.038),12*ratio,.009)
+    }
+   }
+  }
+  if(match)return {...match,face:'pull'}
+ }
  if((home||mode==='sofa'||mode==='fern')&&(id==='panorama'||id==='casement'||id==='fern'||id==='fronds')){
   if(id==='fern'||id==='fronds')return exact
   // Include the gaps between the stems, leaving the upper glass and the cloth free.
@@ -10383,7 +10439,9 @@ function touchAt(x,y){
   // The brass instrument is seen almost edge-on from across the room.
   if(home||mode==='desk'||mode==='tabletop')reach('machine','machine',0,0,.037,23*ratio,.082)
   if(id!=='deskCatch')reach('pullChain','pullChain',0,0,-.006,18*ratio,.07)
-  if(!s.drawers[0]&&onDesk)reach('deskCatch','deskCatch',0,-.009,0,26*ratio,.078)
+  // The medallion's tolerance ends at the lower edge of its own drawer.
+  if(!s.drawers[0]&&onDesk&&(id==='bureau'||id===NICK[0]||id==='deskCatch'))
+   reach('deskCatch','deskCatch',0,-.009,0,26*ratio,.078)
  }
  if(s.lid&&['table','case','press'].includes(mode)&&!inside(A[id],'coffer')){
   // The keeper only borrows space on the outside of the free edge.
@@ -10408,16 +10466,18 @@ function touchAt(x,y){
   if(id==='teaTable'&&home)reach('ledger','ledger',0,0,.035,17*ratio,.07)
  }
  if(s.moved&&!s.amber&&(home||mode==='pillow'||mode==='sofa'))reach('amber','amber',0,0,.006,26*ratio,.065)
- if(mode==='drawer'&&s.drawers[0]){
+ // A hand on the front always owns that rail. Only the visible floor
+ // of the same open drawer may lend its neighbours extra picking area.
+ if(mode==='desk'&&s.drawers[0]&&inside(A[id],NICK[0])&&!outerFace(exact)){
   reach('rim','rim',.039,0,0,38*ratio,.09)
   reach('rim','rim',.137,0,0,23*ratio,.06)
   reach('crank','crank',0,0,0,30*ratio,.076)
  }
- if(mode==='middleDrawer'&&s.drawers[1]&&A.hemPull){
+ if(mode==='desk'&&s.drawers[1]&&inside(A[id],NICK[1])&&A.hemPull){
   if(id==='invitation'||id==='velvetTab'||id==='hemPull')return exact
   if(!id.startsWith('folioDrawer')||!outerFace(exact))reach('hemPull','hemPull',0,0,0,21*ratio,.045)
  }
- if(mode==='shelfTray'&&s.shelfDrawers[0]&&id==='libDrawer0'&&!outerFace(exact)){
+ if(mode==='library'&&s.shelfDrawers[0]&&id==='libDrawer0'&&!outerFace(exact)){
   // The card can borrow the surrounding felt, never the outer drawer face.
   reach('stamp','stamp',0,0,0,23*ratio,.123)
  }
@@ -10485,9 +10545,9 @@ function beginDrag(e){
  const q=drag={start:[x,y],last:[x,y],id,pid:e.pointerId,hit,deferred,orbitOnly,moved:false,tool:'',theta,pitch,miniPitch,spin,rise,slideX,slideY,ix:items.x,iy:items.y,age:nowS,mode}
  if(browseMode()){
   motions.delete('spin');motions.delete('coast')
-  // Keep the walls moving with the finger, including a re-grab over the
-  // foreground or empty space. A full swipe must not spin twice in landscape.
-  q.rate=mode==='mini'?2.779/Math.max(260,W):2.095/Math.max(260,W)/zoom
+  // Outside we grab the near rim of the model. Inside we pan the view
+  // across the wall in front of us. Pick the sign once, never from a hit.
+  q.rate=mode==='mini'?2.08/Math.max(260,Math.min(W,1.25*H))/zoom:-2.095/Math.max(260,W)/zoom
  }
  if(mode==='item'&&wrapped()){
   q.tool='packet';q.value=items.sleeve.at
@@ -10525,6 +10585,9 @@ function dragMotion(e){
  if(e.cancelable)e.preventDefault()
  const x=e.clientX,y=e.clientY
  fingers.set(e.pointerId,[x,y])
+ // Resume on the first new movement. Holding a drawer still doesn't
+ // require redrawing a static room until the next event.
+ awakeThrough=Math.max(awakeThrough,nowS+.055)
  if(multi){
   if(fingers.size>1)setZoom(gripZoom*pointDist()/gripDist)
   return
@@ -10537,7 +10600,7 @@ function dragMotion(e){
   q.moved=true
   if(mode==='item')motions.delete('flip')
   q.h=Math.abs(dx)>Math.abs(dy)*1.44
-  q.v=Math.abs(dy)>Math.abs(dx)*1.7
+  q.v=browseMode()?Math.abs(dx)<7:Math.abs(dy)>Math.abs(dx)*1.7
   hideLetter();cue('');toast('')
   if(q.orbitOnly&&!q.v)catchReturn(q)
   if(q.tool==='globe')foley.play('globe')
@@ -10585,14 +10648,21 @@ function dragMotion(e){
   const s=Math.min(W,H)
   items.y=q.iy+dx*PI*1.73/s;items.x=q.ix+dy*PI*1.73/s
  }else if(browseMode()){
-  theta=q.theta-(q.v?0:dx)*q.rate
+  // A diagonal start must not lock the view until the finger lifts.
+  // Wait for a deliberate horizontal movement, then keep the full stroke.
+  if(q.v&&Math.abs(dx)>=7){
+   q.v=false
+   if(q.orbitOnly)catchReturn(q)
+  }
+  if(mode==='mini'&&q.v)return
+  theta=q.theta+(q.v?0:dx)*q.rate
   const vertical=q.h?0:dy/Math.max(H,250)*1.59
   if(mode==='room')pitch=cap(q.pitch+vertical,-.756,.595)
   deferSave()
  }else if(zoom>1.08||mode==='map'){
   slideX=cap(q.slideX-dx/W/zoom,-.44,.44)
   slideY=cap(q.slideY+dy/H/zoom,-.47,.47)
- }else{
+ }else if(mode!=='desk'&&mode!=='library'&&mode!=='cabinet'){
   const side=mode==='rings'||mode==='press'?.118:mode==='cabinet'?.235:.31
   spin=cap(q.spin+dx/Math.min(W,H)*.66,-side,side)
   rise=cap(q.rise+dy/H*.61,-side*.75,side*.75)
@@ -10601,7 +10671,7 @@ function dragMotion(e){
 }
 function cancelTool(){
  const q=drag
- if(!q?.moved||releaseGrip(q,true))return
+ if(!q||!q.moved&&!q.caught||releaseGrip(q,true))return
  if(q.tool==='picture')settlePicture(q.value?-(q.side||-q.value):0,true)
  if(q.tool==='packet'&&!motions.has('unpack')&&wrapped())sleeveShape(0)
  if(q.tool==='clock')hands(state.time)
@@ -10662,7 +10732,7 @@ function input(){
   e.preventDefault();hideLetter()
   if(travel)return
   if(Math.abs(e.deltaX)>Math.abs(e.deltaY)&&browseMode()){
-   motions.delete('spin');theta+=e.deltaX*.004;deferSave()
+   motions.delete('spin');theta+=(mini?-1:1)*e.deltaX*.004;deferSave()
   }
   else setZoom((mode==='item'?items.scale:zoom)*Math.exp(-e.deltaY*.00139))
  },{passive:false})
@@ -10683,7 +10753,7 @@ function requestPaint(span=.12){
  awakeThrough=Math.max(awakeThrough,nowS+span);poseDirty=true
 }
 function cadence(){
- if(travel||motions.size||drag?.moved||multi||nowS<awakeThrough||lastMode!==mode||poseDirty)return 60
+ if(travel||motions.size||nowS<awakeThrough||lastMode!==mode||poseDirty)return 60
  if(mode==='item'){
   // A slow screen may skip the last scheduled animation tick. Only
   // stop once the full-size pose has actually reached the canvas.
@@ -10701,6 +10771,16 @@ function cadence(){
  if(['sofa','pillow','table','lamp','fern'].includes(mode))return 10
  return 0
 }
+// WebKit can deliver a pair of display callbacks 15 and 18 ms apart.
+// Keep the scheduled beat across small variations instead of accidentally
+// dropping every second frame. After a stall, resume without a catch-up.
+function paintStamp(t,rate){
+ if(!rate)return null
+ if(lastPaint<0||poseDirty)return t
+ const period=1000/rate,elapsed=t-lastPaint
+ if(elapsed<period-(rate===60?2.45:.74))return null
+ return rate===60&&elapsed<2*period?lastPaint+period:t
+}
 function tick(t){
  loopId=null
  if(document.hidden||!active)return
@@ -10714,13 +10794,13 @@ function tick(t){
   if(hadMotion&&!motions.size)requestPaint(.042)
   if(mode==='window')outlook.update(nowS)
   else if(mode!=='folio'){
-   const rate=cadence()
-   if(rate&&(lastPaint<0||poseDirty||t-lastPaint>=1000/rate-.74)){
+   const stamp=paintStamp(t,cadence())
+   if(stamp!==null){
     const moving=!!travel
     if(moving||hadMotion||drag||multi||lastMode!==mode||poseDirty)cameraStep()
     windowDraft(nowS)
     render(nowS);if(mode==='item')drawHeld()
-    lastPaint=t;lastMode=mode;poseDirty=false
+    lastPaint=stamp;lastMode=mode;poseDirty=false
     if(moving&&!travel)requestPaint()
    }
   }

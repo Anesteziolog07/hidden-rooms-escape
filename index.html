@@ -46,7 +46,7 @@ html{background:#0d1d24}
 <meta name="apple-mobile-web-app-title" content="Hidden Rooms">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="robots" content="noindex,nofollow">
-<meta name="game-build" content="997dd776">
+<meta name="game-build" content="c7ab8922">
 <link rel="manifest" href="./manifest.webmanifest?i=7d29e80f15">
 
 <style>#station{
@@ -13974,7 +13974,7 @@ function fixedFocus(id,src){
   const forward=src.getWorldDirection(V())
   const azimuth=Math.atan2(forward.x,forward.z)
   return {item:src, fixed:true, dynamic:[], at,azimuth,angle,bearing,cut,w,h,
-    extent:V(w,h,.5),orbit:0,back:false,bookRow:false,detailZoom:0,tideZoom:0,forestZoom:0,deskOpen:0,deskPose:{row:0},panY:0}
+    extent:V(w,h,.5),orbit:0,back:false,bookRow:false,detailZoom:0,tideZoom:0,forestZoom:0,panY:0}
 }
 function setWalls(direction,all) {
   for(const item of world.foreground){
@@ -14010,11 +14010,11 @@ function frameFurniture(ar,t) {
     to.copy(m.item.localToWorld(V(0,y,z)))
     w=width;h=height;angle=tilt;bearing=turn
   }
-  if(current==='desk'&&m.deskOpen){
-    angle+=(.765-angle)*m.deskOpen
-    to.lerp(m.item.localToWorld(V(0,.75-.256*m.deskPose.row,.58)),m.deskOpen)
-    w+=(1.89-w)*m.deskOpen
-    bearing*=1-.56*m.deskOpen
+  if(current==='desk'){
+    angle=.657
+    to.copy(m.item.localToWorld(V(0,.68,.38)))
+    w=Math.max(w,1.94)
+    bearing*=.48
     const z=m.detailZoom
     to.lerp(m.item.localToWorld(V(-.34,.81,.61)),z)
     w+=(.866-w)*z;h+=(.87-h)*z
@@ -14374,9 +14374,9 @@ function grabRoom(){
     const cx=renderer.domElement.getBoundingClientRect().left+screenW/2
     return {start:yaw,cx,focus}
   }
-  // На телефоне при исходном масштабе пол-экрана соответствует четверти оборота.
+  // Скорость ближнего угла основания близка к скорости пальца.
   const span=Math.min(screenW,screenH*1.25,800)*zoom
-  return {start:yaw,rate:PI/span}
+  return {start:yaw,rate:-2.28/span}
 }
 function turnRoom(p){
   const g=p.orbit
@@ -15022,12 +15022,7 @@ function refreshView(animated=false){
     if(current==='wheel')tween(model,model,'detailZoom',s.steered&&!s.lockerKey?1:0,animated,414)
     if(current==='locker')tween(model.item,model,'tideZoom',model.tideDetail&&!s.lockerShut&&!s.lens?1:0,animated,329)
     if(current==='locker')tween(model,model,'detailZoom',s.turnKey&&!s.lockerOpen?1:0,animated,322)
-    if(current==='desk'){
-      const row=s.lowDrawer?2:s.midDrawer?1:0
-      const open=!!row||extended('drawer')
-      if(open)tween(model.deskPose,model.deskPose,'row',row,animated&&!!model.deskOpen,395)
-      tween(model,model,'deskOpen',open?1:0,animated,425)
-    }
+
     if(current==='beacon'&&model.back&&s.drive&&s.optic)walkAroundBeacon()
   }
   $('play').classList.toggle('dark',!!s.dark)
@@ -17461,7 +17456,7 @@ function openLake(){
   $('arrival').classList.remove('away')
   const frame=lakeFrame=document.createElement('iframe')
   frame.id='lakeChapter';frame.title='Комната 01 · Дом у озера'
-  frame.src='./bindery/index.html?chapter=f073bc3bc9a7'
+  frame.src='./bindery/index.html?chapter=87e8f7b36058'
   frame.onerror=()=>{if(frame===lakeFrame)unavailableLake()}
   frame.onload=()=>{
     if(frame===lakeFrame){
@@ -20061,7 +20056,7 @@ prepareMenu()
     try{
       const cache=await caches.open('hidden-rooms-escape:' + root.pathname)
       const shell=await cache.match(root.href)
-      const chapter=await cache.match(new URL('./bindery/index.html?chapter=f073bc3bc9a7',root).href)
+      const chapter=await cache.match(new URL('./bindery/index.html?chapter=87e8f7b36058',root).href)
       offlineReady=!!chapter && !!shell && new URL(shell.url).searchParams.get('v')===build
       render()
     }catch{}
