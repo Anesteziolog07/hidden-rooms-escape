@@ -297,6 +297,57 @@ body,#paper,#folio .jfoot span{font-family:Labels,system-ui,sans-serif}
 @media(max-height:500px){#paper .filmstrip{height:74px;margin-bottom:10px}#sheet #paper .memoir p,#sheet #paper .memoir blockquote{font-size:15px;line-height:1.42}}
 @media(max-width:350px){#paper .filmstrip{grid-template-columns:48% 52%}#spot{font-size:14.5px}#letter{gap:7px}}
 
+
+/* Epilogue. Match the paper and type palette in the print shop. */
+#sheet{background:linear-gradient(135deg,#fffdf7fb,#f9f1e3ee),var(--grain),#f8f2e7;border-radius:16px;color:#223b35}
+#sheet #stampLine{color:#943f29;letter-spacing:.11em;font:620 11px/1.32 Labels,system-ui,sans-serif}
+#sheet #modalHeading{font:570 clamp(23px,6.35vw,29px)/1.24 Edition,Georgia,serif;letter-spacing:-.018em;color:#173f39}
+#sheet #paper .memoir p,.record #paper p,#sheet #paper .memoir blockquote{
+ font:435 clamp(15.5px,4.18vw,17.5px)/1.5 Labels,system-ui,sans-serif;
+ color:#263d37;margin:0 0 .76em;letter-spacing:0
+}
+#sheet #paper .memoir blockquote{
+ font:465 clamp(15px,4.12vw,17px)/1.51 Edition,Georgia,serif;border-color:#a44d34;
+ background:linear-gradient(95deg,#efdcc198,#fff6e635);color:#163d34
+}
+#sheet #paper .callout{
+ background:#e2eee8cf;font:505 clamp(16px,4.27vw,18px)/1.5 Labels,system-ui,sans-serif;
+ color:#19443e;border-left:3px solid #30695f
+}
+#letter{background:linear-gradient(125deg,#fffdf7,#fbefde);color:#173f39;border:1px solid #b68b53a3}
+#letter b{color:#17483d}
+#alerts .tip{
+  background:#173f39f5;color:#fffbef;border:1px solid #dfbd86a8;
+  font:490 14.5px/1.4 Labels,system-ui,sans-serif;text-shadow:none
+}
+#sheet.complete{padding:clamp(16px,3.4dvh,26px) clamp(14px,4.75vw,24px) 9px;width:min(466px,100%)}
+#sheet.complete #paper{
+ display:flex;flex-direction:column;overflow:hidden;padding:0;min-height:0
+}
+#sheet.complete #modalHeading{margin:6px 0 13px}
+#sheet.complete .lastScene{min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;padding:0 3px}
+#sheet.complete .filmstrip{height:clamp(78px,11.3dvh,110px);margin-bottom:13px}
+#sheet.complete #paper .souvenirs{font-size:14px;line-height:1.39;margin:7px 0 12px;padding:10px}
+#sheet.complete footer{
+ border-top:1px solid #9c76463b;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+ gap:4px;flex-shrink:0;padding-top:9px
+}
+#sheet.complete footer button{margin:0;min-height:44px;gap:6px;padding:8px 3px}
+#sheet.complete footer .primary{grid-column:1/-1;font-size:16px;min-height:49px}
+#sheet.complete footer .action{background:transparent;box-shadow:none;border:0;font:525 14px/1.3 Labels,sans-serif}
+#sheet.complete footer .action svg{width:18px;height:18px}
+@media(max-width:350px){
+ #sheet.complete footer .action{font-size:13px}
+ #sheet.complete footer .action svg{display:none}
+}
+@media(orientation:landscape) and (max-height:520px){
+ #sheet.complete{width:min(780px,100%);padding:14px 17px}
+ #sheet.complete #paper{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);column-gap:18px;grid-template-rows:minmax(0,1fr)}
+ #sheet.complete #paper .filmstrip{display:none}
+ #sheet.complete footer{grid-template-columns:1fr;align-content:center;border:none;padding-top:0}
+ #sheet.complete footer .primary{min-height:44px}
+ #sheet.complete #modalHeading{font-size:22px;margin:3px 0 9px}
+}
 </style>
 </head><body>
 <div id="stage"><canvas id="world" aria-label="Комната. Поверни её свайпом, коснись предмета для осмотра"></canvas></div>
@@ -314,7 +365,7 @@ body,#paper,#folio .jfoot span{font-family:Labels,system-ui,sans-serif}
 <section id="outlook" hidden></section>
 <section id="folio" hidden></section>
 <div id="alerts">
- <button id="letter" class="sheet" aria-label="Дело о втором билете. Звонок Марка" hidden><span data-i="mail"></span><span><b>Дело о втором билете</b><small>Прочитать запись Джо</small></span><i data-i="next"></i></button>
+ <button id="letter" class="sheet" aria-label="За час до маяка. Звонок Марка" hidden><span data-i="mail"></span><span><b>За час до маяка</b><small>Из блокнота Джо</small></span><i data-i="next"></i></button>
  <div id="actionHint" class="tip" hidden></div>
  <div id="toast" class="tip" role="status" hidden></div>
 </div>
@@ -6440,8 +6491,22 @@ window.applyLakePreferences=next=>{
   }
 }
 const chapterSnapshot=()=>({sound:state.sound,stampEver:state.stampEver||state.stamp,albumEver:state.albumEver,done:state.done})
+function lakeFinale(){
+  const view=gameHost.cinemaReady&&!gameHost.cinemaDone
+  heading('complete','Дело 03 · Выход найден','Два места рядом',
+    '<article class="lastScene" tabindex="0">'+filmstrip()+'<section class="memoir">'+
+    '<p>Марк сказал, что контролёр оторвал корешок. Я провёл пальцем по пунктиру. Целый. Тут я заметил под дверью уголок зелёной бумаги.</p>'+
+    '<blockquote>«Папа, он везёт меня на старый маяк. Я сказал, что плёнка там».<br>На обороте — «Не отдавай ему наш фильм».</blockquote>'+
+    '<p>Теперь мы с Сэмом сидели дома. Он перевернул билеты и нарисовал на каждом по креслу.</p>'+
+    '<p>— С краю, пап?<br>Я выключил телефон и придвинул свой билет вплотную к его.<br>— Мне вот сюда.</p></section>'+
+    lakeCollection()+'</article><footer>'+
+    (view?btn('cinema','В кинобудку','next'):'')+
+    btn('rooms','Выбор комнаты','box',view?'action':'primary')+
+    btn('revisit','Вернуться в дом','inside','action')+
+    (!view?btn('restart','Сыграть заново','redo','action'):'')+'</footer>')
+}
 function chapterMenu(){
-  heading('pause','Пауза  /  Комната 01','Дом у озера',
+  heading('pause','Пауза  /  Комната 03','Дом у озера',
     '<div class="menuArt"></div>'+btn('resume','Продолжить','play')+
     line('rooms','box','Выбор комнаты')+line('settings','preferences','Настройки')+
     line('sound',state.sound?'sound':'mute','Звук',state.sound?'Включён':'Выключен',state.sound?'on':'')+
@@ -6556,7 +6621,7 @@ const records=[
  ['boarding','Билет Сэма','Круглая печать пересекает линию отрыва. Корешок на месте, хотя Марк утверждал обратное.','boarding'],
  ['stamp','Марка «Добрый путь»','Необычная двойка. Сохраню её отдельно от записей по делу.','mark']
 ]
-const caseText='Сегодня в семь премьера первого фильма моего сына. Сэм оставил мне место с краю. «Если опять позвонят с работы, пап, ты никому не помешаешь».'
+const caseText='Всё началось с пустого кресла. В семь должны были показать первый фильм моего сына. Сэм оставил мне место с краю. «Если опять позвонят с работы, пап, ты никому не помешаешь».'
 const waitText='Я закрыл мастерскую в пять. Впервые пришёл раньше него. В семь я всё ещё ждал. В половине восьмого побежал домой. Там и позвонил Марк.'
 const lastCall='«Джо, я на причале. Сэм уехал один. Сам видел, как контролёр оторвал корешок. Беги на следующий паром».'
 const motive='Снаружи кто-то дважды повернул ключ в моей двери. Через долю секунды я услышал тот же скрежет в трубке.'
@@ -7607,7 +7672,7 @@ function dismiss(silent=false){
 function warnCopy(){
  if(!otherCopy||warnedAboutCopy||document.hidden||overlay||ending)return
  warnedAboutCopy=true
- heading('changed','Пауза  /  Дело 01','Есть новое сохранение',
+ heading('changed','Пауза  /  Дело 03','Есть новое сохранение',
   '<p>Ты играл в другой вкладке. Здесь можно продолжить без сохранения или открыть последние находки.</p>'+
   btn('restoreLatest','Открыть сохранение','notebook')+btn('resume','Продолжить без сохранения','back','action'))
 }
@@ -7627,14 +7692,14 @@ function filmstrip(){
 function lakeCollection(){
  const stamp=!!localMark(),ticket=!!localTicket(),towerDone=typeof gameHost!=='undefined'&&gameHost.towerFinds===2
  const a=+stamp+Number(ticket)
- const msg=ticket?(stamp?towerDone?'Все четыре находки в коллекции. После обеих глав загляни в выбор комнат.':'Обе находки из дома у тебя. Остальные ищи на маяке.':'Вспомни, чем пахла мастерская. Одна из находок ещё не отпечатана.'):stamp?'Между страниц Сэм прятал билеты. Поищи его альбомы.':'Сэм собирал марки и билеты. В двух комнатах спрятаны четыре находки. Собери их, чтобы попасть в кинобудку после финала.'
+ const msg=ticket?(stamp?towerDone?(gameHost.cinemaReady?(gameHost.cinemaDone?'Обе марки и оба билета в коллекции. Открытка ждёт в выборе комнат.':'Обе марки и оба билета у тебя. Кинобудка открыта.'):'Обе марки и оба билета у тебя. Заверши дела на маяке и в доме, чтобы открыть кинобудку.'):'Обе находки из дома у тебя. Остальные ищи на маяке.':'Вспомни, чем пахла мастерская. Одна из находок ещё не отпечатана.'):stamp?'Между страниц Сэм прятал билеты. Поищи его альбомы.':'В доме и на маяке спрятано по марке и билету. Собери все четыре находки и пройди оба дела, чтобы открыть кинобудку.'
  return '<aside class="souvenirs"><div>'+badge('mail')+'<b>Пасхалки</b><strong>'+a+' из 2</strong></div><p>'+msg+'</p></aside>'
 }
 function casebook(){
  hideLetter()
  notesSeen=true;bar()
  const found=[...records].reverse().filter(([key])=>state[key])
- heading('notes','Блокнот Джо  /  Дело 01','Дело о втором билете',
+ heading('notes','Дело 03 · За час до маяка','Второй билет',
  (found.length?'<div class="tab">Мои находки</div>'+found.map(([key,title])=>line('record/'+key,key==='stamp'?'mail':'pen',title)).join('')+'<div class="tab">Как всё началось</div>':'')+
  filmstrip()+'<section class="memoir"><p>'+caseText+'</p><p>'+waitText+'</p><blockquote>'+lastCall+'</blockquote><p>'+motive+'</p><p>'+goalText+'</p></section>'+lakeCollection()+btn('resume',state.done?'К комнате':'К поиску','back'))
 }
@@ -7651,20 +7716,16 @@ function clues(step=0){
  btn('resume','Попробовать','back')+(adviceAt<tips.length-1?btn('more',adviceAt===tips.length-2?'Показать решение':'Ещё подсказка','bulb','action'):''))
 }
 function question(){
- heading('again','Дело 01','Начать заново?','<p>Предметы вернутся на место. Найденные пасхалки и настройка звука сохранятся.</p>'+btn('reset','Начать заново','redo')+btn('pause','Отмена',null,'action'))
+ heading('again','Дело 03','Начать заново?','<p>Предметы вернутся на место. Найденные пасхалки и настройка звука сохранятся.</p>'+btn('reset','Начать заново','redo')+btn('pause','Отмена',null,'action'))
 }
-function closing(){
- heading('complete','Дело 01  /  Выход найден','На этом берегу',
- '<div class="menuArt"></div><section class="memoir"><p>На билете Сэма остался корешок. Я провёл пальцем по пунктиру. Марк соврал.</p><p>Под дверью застрял клочок бумаги. Я узнал рваный край из зелёной тетради. Сэм успел просунуть его в щель, пока Марк возился с замком.</p><blockquote>«Папа, он везёт меня на старый маяк. Я сказал, что плёнка там».</blockquote><p>А на обороте, мелко, как на полях его тетрадей, ещё одна строчка. «Не отдавай ему наш фильм».</p></section>'+lakeCollection()+
- btn('lighthouse','К маяку','next')+btn('rooms','Выбор комнаты','box','action')+btn('revisit','Вернуться в мастерскую','inside','action')+btn('restart','Сыграть заново','redo','action'))
-}
+function closing(){lakeFinale()}
 function ticketSlip(){
  spotted('tickets')
  heading('ticket','Причал  /  Вечерний рейс','Два места рядом',photo('tickets','Квитанция на имя Сэма Б. и Марка Л.')+
  '<p>Сэм и Марк. Соседние места. Внизу подпись Марка. Он забрал оба билета сам.</p>'+btn('resume','Вложить в блокнот','notebook'))
 }
 function choose(choice){
- if(['rooms','lighthouse','home','update','settings'].includes(choice))return gameHost.choose(choice)
+ if(['rooms','cinema','home','update','settings'].includes(choice))return gameHost.choose(choice)
  if(choice.startsWith('record/'))return record(choice.slice(7))
  switch(choice){
   case 'pause':return pauseMenu()

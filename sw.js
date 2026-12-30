@@ -1,12 +1,12 @@
 'use strict'
 const root = new URL('./', self.registration.scope)
 const storage = 'hidden-rooms-escape:' + root.pathname
-const build = 'edf8d02f'
-const shell = {bytes:23222900, sha:'439f7271d6c5e636e2c3a22d0098b0cf38601fcc7920a8b121adfed804228b60'}
+const build = 'b9d3c279'
+const shell = {bytes:23588546, sha:'6d54e6044746cb29546bb7bdae3a8072d8062398022da733b424d5738d9dcdcc'}
 const iconQuery = '?i=fba9249f6b'
 const chapters = [
-  {ref:'alley/index.html?chapter=393456530054', bytes:27248135, sha:'3934565300544c2d9c1c7be3ae8035ddba50db81d06605ab58b0b011b5cb3c3d'},
-  {ref:'bindery/index.html?chapter=e82b43c9302d', bytes:50725231, sha:'e82b43c9302d351c6b74e19edd799d6f86412b0201f5147c6571052d17e4a632'}
+  {ref:'alley/index.html?chapter=22034cc73b25', bytes:27258536, sha:'22034cc73b25ac78ba1faa82ae10b17aa32ef6f629194a226f47314a15fc4544'},
+  {ref:'bindery/index.html?chapter=6212ec7eafa7', bytes:50728765, sha:'6212ec7eafa706e3b88f676106908c7098746a33be1c2c4d5ab5654cc83e77f8'}
 ]
 for (const room of chapters) room.url = new URL(room.ref, root).href
 const resources = ['manifest.webmanifest','apple-touch-icon.png','icon-192.png','icon-512.png']
