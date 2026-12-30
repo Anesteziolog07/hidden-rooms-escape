@@ -5257,7 +5257,7 @@ function resize(){
  W=viewport.clientWidth;H=viewport.clientHeight
  // Spend resolution where the player can see it. A 3x panel used to hold
  // four full-size multisample attachments even when the camera was still.
- dpr=Math.min(devicePixelRatio,2,Math.sqrt(1590000/(W*H)))
+ dpr=gameHost.pixelRatio(W,H,lakePreferences.quality)
  renderer.setPixelRatio(dpr);renderer.setSize(W,H,false)
  camera.aspect=W/H;camera.updateProjectionMatrix()
 }
@@ -6165,7 +6165,7 @@ const foley=(()=>{
  let releaseUntil=0
  function disconnect(v){
   v.src.onended=null
-  v.src.disconnect();v.gain.disconnect();v.pan?.disconnect()
+  v.src.disconnect();v.edge?.disconnect();v.gain.disconnect();v.pan?.disconnect()
  }
  function retire(k,time){
   const v=voices.get(k)
@@ -6188,7 +6188,7 @@ const foley=(()=>{
  // Small mono loops, created once on demand. No timers or audio worklets.
  // The overlap makes the wind/ember beds continuous across the wrap.
  const beds=new Map(),layers=new Map()
- let mixAt=-1,ready=false
+ let mixAt=-1,ready=false,airAt=-1,nearGlass=false
  function texture(name){
   if(beds.has(name))return beds.get(name)
   const rate=12000,fire=name==='fire',clock=name==='clock'
@@ -6255,7 +6255,7 @@ const foley=(()=>{
   for(const node of layers.values()){
    node.src.stop();disconnect(node)
   }
-  layers.clear();mixAt=-1
+  layers.clear();mixAt=airAt=-1;nearGlass=false
  }
  function space(){
   if(!ready||!enabled||paused||!ctx||ctx.state!=='running'||document.hidden)return
@@ -6267,19 +6267,42 @@ const foley=(()=>{
    const old=layers.get('clock')
    old.src.stop();disconnect(old);layers.delete('clock')
   }
-  // At most one new buffer per update, after the initiating touch.
+  const names=ticking?['clock']:[]
+  const windowView=mode==='window'
+  if(windowView&&!nearGlass)airAt=-1
+  nearGlass=windowView
+  let passing=layers.has('fire')?'fire':layers.has('lake')?'lake':''
+  if(!lakePreferences.ambient){
+    if(passing){
+      const old=layers.get(passing)
+      old.src.stop();disconnect(old);layers.delete(passing)
+    }
+    airAt=-1
+  }else{
+    if(airAt<0)airAt=t+(windowView?.14:2+Math.random()*3.7)
+    if(!passing&&t>=airAt)passing=windowView||Math.random()<.57?'lake':'fire'
+    if(passing)names.push(passing)
+  }
   let made=false
-  for(const name of ticking?['fire','lake','clock']:['fire','lake']){
+  for(const name of names){
    let v=layers.get(name)
    if(!v){
     if(made)continue
     const src=ctx.createBufferSource(),gain=ctx.createGain(),pan=ctx.createStereoPanner?.()
-    src.buffer=texture(name);src.loop=true
-    gain.gain.value=0;src.connect(gain);if(pan)gain.connect(pan)
+    src.buffer=texture(name)
+    gain.gain.value=0;if(pan)gain.connect(pan)
     ;(pan||gain).connect(ctx.destination)
     const point=name==='fire'?local('fireplace',0,-.52,.52):name==='lake'?local('North',0,-.11,1.76):local('clock',0,-.18,0)
     v={src,gain,pan,point};layers.set(name,v)
-    src.start(t,name==='clock'?0:t%src.buffer.duration);made=true
+    if(name==='clock'){
+      src.loop=true;src.connect(gain);src.start(t)
+    }else{
+      const duration=(name==='fire'?.72:1.9)+Math.random()*1.28
+      v.edge=gameHost.air(ctx,src,gain,duration)
+      src.onended=()=>{if(layers.get(name)===v)layers.delete(name);disconnect(v)}
+      airAt=t+duration+(windowView?2+Math.random()*4:7+Math.random()*13)
+    }
+    made=true
    }
    const m=camera.matrixWorld.elements,p=v.point,eye=camera.position
    const x=p.x-eye.x,y=p.y-eye.y,z=p.z-eye.z
@@ -6395,11 +6418,32 @@ const foley=(()=>{
 const gameHost=parent.chapterBridge(window)
 if(!gameHost)throw Error('Открой комнату из меню Hidden Rooms Escape')
 parent.syncViewport()
+let lakePreferences=gameHost.preferences
+window.applyLakePreferences=next=>{
+  const redraw=next.quality!==lakePreferences.quality
+  lakePreferences=next
+  if(state.sound!==next.sound){
+    state.sound=next.sound
+    foley.enable(next.sound)
+    keep()
+    const b=$('paper').querySelector('[data-choose="sound"]')
+    if(b){
+      b.classList.toggle('on',next.sound)
+      b.innerHTML=badge(next.sound?'sound':'mute')+'Звук<i>'+(next.sound?'Включён':'Выключен')+badge('next')+'</i>'
+    }
+  }
+  if(redraw&&active){
+    resize()
+    if(mode==='window')outlook.resize()
+    else if(mode!=='folio'){render(nowS);if(mode==='item')drawHeld()}
+    requestPaint()
+  }
+}
 const chapterSnapshot=()=>({sound:state.sound,stampEver:state.stampEver||state.stamp,albumEver:state.albumEver,done:state.done})
 function chapterMenu(){
   heading('pause','Пауза  /  Комната 01','Дом у озера',
     '<div class="menuArt"></div>'+btn('resume','Продолжить','play')+
-    line('rooms','box','Выбор комнаты')+
+    line('rooms','box','Выбор комнаты')+line('settings','preferences','Настройки')+
     line('sound',state.sound?'sound':'mute','Звук',state.sound?'Включён':'Выключен',state.sound?'on':'')+
     line('help','info','Как играть')+line('origin','target','Вернуться к окну')+
     line('update','redo','Обновление игры')+
@@ -6409,6 +6453,16 @@ function chapterMenu(){
 }
 window.releaseLake=()=>{sleepGame();active=false;foley.dispose()}
 window.resumeLake=()=>{if(overlay==='complete'){choose('revisit');return}if(overlay)dismiss();wake()}
+// A successful root write is not evidence that the larger inventory slot fit.
+// Check the child's own revision before the parent can dispose of this frame.
+window.flushLake=()=>{
+  if(!gameHost.canSave())return false
+  keep()
+  if(otherCopy){gameHost.changed();return false}
+  try{
+    return !volatile&&loadedSave===JSON.stringify(state)&&localStorage.getItem(STORE)===loadedSave
+  }catch{return false}
+}
 
 const STORE='hre:bindery:case:v1'
 const initial=()=>({
@@ -6471,7 +6525,7 @@ function keep(){
   const fresh=localStorage.getItem(STORE),text=JSON.stringify(state)
   if(fresh!==loadedSave&&fresh!==text){otherCopy=true;return}
   if(fresh!==text)localStorage.setItem(STORE,text)
-  loadedSave=text
+  loadedSave=text;volatile=false
  }catch{volatile=true}
  gameHost.save(chapterSnapshot())
 }
@@ -6566,6 +6620,7 @@ function task(){
 
 ;
 const badges={
+ preferences:'M10 2h4l.6 2.6 1.4.6 2.3-1.4 2.9 2.9-1.4 2.3.6 1.4L23 11v3l-2.6.6-.6 1.4 1.4 2.3-2.9 2.9-2.3-1.4-1.4.6L14 23h-4l-.6-2.6-1.4-.6-2.3 1.4-2.9-2.9L4.2 16l-.6-1.4L1 14v-3l2.6-.6.6-1.4-1.4-2.3 2.9-2.9L8 5.2l1.4-.6zM15.5 12.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0',
  menu:'M3.5 6H21M3.5 12H17M3.5 18H21',
  bulb:'M9 17c0-3.1-4-4.1-4-8.1a7 7 0 1 1 14 0c0 3.9-4 5-4 8.1zM9.5 20h5M11 22h2M8.2 9a4 4 0 0 1 3.4-3.6',
  notebook:'M4 5a2 2 0 0 1 2-2h13v18H6a2 2 0 0 1-2-2ZM4 18.8c0-1.6.7-2.2 2-2.2h13M8 3v13M12 7h4M12 10h3',
@@ -7017,7 +7072,7 @@ const outlook=(()=>{
   if(!live)return
   w=frame.clientWidth;h=frame.clientHeight
   if(!w||!h)return
-  const ratio=Math.min(devicePixelRatio||1,2.4,Math.sqrt(2300000/(w*h)))
+  const ratio=gameHost.pixelRatio(w,h,lakePreferences.quality,2300000,2.4)
   canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio)
   c.setTransform(canvas.width/w,0,0,canvas.height/h,0,0)
   const rect=area.getBoundingClientRect()
@@ -7609,11 +7664,11 @@ function ticketSlip(){
  '<p>Сэм и Марк. Соседние места. Внизу подпись Марка. Он забрал оба билета сам.</p>'+btn('resume','Вложить в блокнот','notebook'))
 }
 function choose(choice){
- if(['rooms','lighthouse','home','update'].includes(choice)){keep();return gameHost.choose(choice)}
+ if(['rooms','lighthouse','home','update','settings'].includes(choice))return gameHost.choose(choice)
  if(choice.startsWith('record/'))return record(choice.slice(7))
  switch(choice){
   case 'pause':return pauseMenu()
-  case 'sound':state.sound=!state.sound;foley.enable(state.sound);keep();return pauseMenu()
+  case 'sound':return gameHost.setSound(!state.sound)
   case 'notes':return casebook()
   case 'help':return guide()
   case 'restoreLatest':return location.reload()
