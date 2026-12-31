@@ -348,6 +348,28 @@ body,#paper,#folio .jfoot span{font-family:Labels,system-ui,sans-serif}
  #sheet.complete footer .primary{min-height:44px}
  #sheet.complete #modalHeading{font-size:22px;margin:3px 0 9px}
 }
+
+
+/* Same open space between the controls as in the workshop. Keep the belt's
+   original geometry for reaching, scrolling and carrying the actual finds. */
+#dock.brass{
+  background:none;box-shadow:none;border-color:transparent;
+  -webkit-backdrop-filter:none;backdrop-filter:none;pointer-events:none
+}
+#dock .icon{
+  pointer-events:auto;border-radius:50%;background:var(--wash);color:#183e38;
+  box-shadow:inset 0 0 0 1px #845f4080,inset 0 0 0 3px #fff9e6,0 3px 8px #2c181845
+}
+#dock .icon:active{color:#fff8df;background:#20594c}
+#dock #empty{display:none}
+#dock #belt{pointer-events:none;box-shadow:none;border-color:transparent;background:none;grid-template-columns:minmax(0,1fr)}
+#dock #slots:not(:empty){
+  justify-self:center;width:fit-content;max-width:100%;border-radius:12px;
+  pointer-events:auto;border:1px solid #0f362c;background:#144139;
+  box-shadow:inset 0 0 0 1px #daba79a8,0 3px 8px #3120134a
+}
+#dock .slot{background:#ffefd0;box-shadow:inset 0 0 0 1px #b58b51}
+#dock .slot.active{background:#266159;box-shadow:inset 0 0 0 2px #ffda84}
 </style>
 </head><body>
 <div id="stage"><canvas id="world" aria-label="Комната. Поверни её свайпом, коснись предмета для осмотра"></canvas></div>

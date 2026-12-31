@@ -1,180 +1,121 @@
 'use strict'
-const root = new URL('./', self.registration.scope)
-const storage = 'hidden-rooms-escape:' + root.pathname
-const build = 'b9d3c279'
-const shell = {bytes:23588546, sha:'6d54e6044746cb29546bb7bdae3a8072d8062398022da733b424d5738d9dcdcc'}
-const iconQuery = '?i=fba9249f6b'
-const chapters = [
-  {ref:'alley/index.html?chapter=22034cc73b25', bytes:27258536, sha:'22034cc73b25ac78ba1faa82ae10b17aa32ef6f629194a226f47314a15fc4544'},
-  {ref:'bindery/index.html?chapter=6212ec7eafa7', bytes:50728765, sha:'6212ec7eafa706e3b88f676106908c7098746a33be1c2c4d5ab5654cc83e77f8'}
-]
-for (const room of chapters) room.url = new URL(room.ref, root).href
-const resources = ['manifest.webmanifest','apple-touch-icon.png','icon-192.png','icon-512.png']
-  .map(name => new URL(name, root).href)
-const chapterPaths = new Set(chapters.map(room => new URL(room.url).pathname))
-function chapterURL(url) {
-  return url.origin === root.origin && chapterPaths.has(url.pathname) && /^\?chapter=[a-f0-9]{12}$/.test(url.search)
-}
-
-// A previous host may still need either of its original rooms, even with no
-// iframe open. Only prune when the sole remaining page confirms our build.
-// A legacy tab never sends that confirmation. Keep one rollback per file.
-async function prune(cache, owner) {
-  const clients = await self.clients.matchAll({type:'window', includeUncontrolled:true})
-  if (clients.some(c => c.url.startsWith(root.href) && c.id !== owner)) return
-  const keep = new Set([...chapters.map(room => room.url), ...resources.map(url => url + iconQuery)])
-  const prior = new Map()
-  for (const request of await cache.keys()) {
-    const url = new URL(request.url)
-    if (keep.has(url.href)) continue
-    const asset = resources.includes(url.origin + url.pathname) && /^\?i=[a-f0-9]{10}$/.test(url.search)
-    if (!asset && !chapterURL(url)) continue
-    if (prior.has(url.pathname)) await cache.delete(prior.get(url.pathname))
-    prior.set(url.pathname,request)
-  }
-}
-self.addEventListener('message', event => {
-  if (event.data?.type !== 'hre:ready' || event.data.build !== build || !event.source?.url.startsWith(root.href)) return
-  event.waitUntil(caches.open(storage).then(cache => prune(cache,event.source.id)).catch(()=>{}))
-})
-
-async function documentHash(bytes) {
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))
-  return Array.from(digest,x=>x.toString(16).padStart(2,'0')).join('')
-}
-// Verify each document independently. An aborted deployment or a server's
-// HTML error page must never displace a playable chapter.
-async function verified(url, room) {
-  const response = await fetch(url,{cache:'no-store'})
-  if (!response.ok || response.redirected) throw Error('Chapter unavailable')
-  const bytes = await response.arrayBuffer()
-  if (room && bytes.byteLength !== room.bytes) throw Error('Chapter truncated')
-  const sha = await documentHash(bytes)
-  if (room ? sha !== room.sha : sha.slice(0,12) !== new URL(url).searchParams.get('chapter')) {
-    throw Error('Wrong chapter')
-  }
-  return new Response(bytes,{headers:{'Content-Type':'text/html; charset=utf-8'}})
-}
-async function chapterResponse(cache, url, installing=false) {
-  const saved = await cache?.match(url).catch(()=>null)
-  if (saved) return saved
-  const room = chapters.find(room => room.url === url)
-  // The host can come from an older tab or a newer release. Do not serve
-  // the currently deployed bytes under another build's URL.
-  if (!room||!cache) return verified(url,room)
-  if (!room.download) {
-    room.download = verified(url,room).then(async response => {
-      // CacheStorage can reject an otherwise valid document on a nearly full
-      // phone. Keep a verified network body for each concurrent navigation.
-      try { await cache.put(url,response.clone()); return null }
-      catch { return response }
-    })
-      .finally(() => {room.download = null})
-  }
-  const fallback = await room.download
-  if(fallback){
-    if(installing)throw Error('Chapter storage unavailable')
-    return fallback.clone()
-  }
-  const result=await cache.match(url)
-  if(result)return result
-  if(installing)throw Error('Chapter evicted')
-  return verified(url,room)
-}
-
-// Search only the small ASCII markers. Decoding the entire embedded game as
-// UTF-16 while its body is still needed for CacheStorage wastes tens of MB.
-function includesMarker(bytes, text) {
-  const first = text.charCodeAt(0)
-  let start = bytes.indexOf(first)
-  while (start >= 0) {
-    let i = 1
-    while (i < text.length && bytes[start+i] === text.charCodeAt(i)) i++
-    if (i === text.length) return true
-    start = bytes.indexOf(first,start+1)
-  }
-  return false
-}
-async function checkGame(response, version) {
-  const bytes = new Uint8Array(await response.clone().arrayBuffer())
-  if (version === build) {
-    if (bytes.length !== shell.bytes) throw Error('Game truncated')
-    if (await documentHash(bytes) !== shell.sha) throw Error('Wrong game')
-    if (chapters.some(room => !includesMarker(bytes,room.ref))) throw Error('Room references do not match')
-  }
-  if (!includesMarker(bytes,'<meta name="game-build" content="' + version + '">') ||
-      !includesMarker(bytes,'</body></html>')) throw Error('Incomplete build')
-}
-async function getGame(cache, version, installing=false) {
-  const url = new URL(root)
-  url.searchParams.set('v', version)
-  const response = await fetch(url, {cache:'no-store'})
-  if (!response.ok || response.redirected) throw Error('Game unavailable')
-  await checkGame(response, version)
-  // An older worker can display a newer shell online. Only the matching
-  // worker commits the shell, after the room documents and icons are present.
-  if (version === build) {
-    // Keep the original URL (including ?v=) and response headers. During
-    // installation there is no immediate navigation that needs a second body.
-    await cache.put(root.href, installing ? response : response.clone())
-  }
-  return response
-}
-
-self.addEventListener('install', event => {
-  event.waitUntil((async () => {
-    const cache = await caches.open(storage)
-    // Serial downloads avoid simultaneously holding both decoded bundles on iOS.
-    for (const room of chapters) await chapterResponse(cache,room.url,true)
-    await cache.addAll(resources.map(url => new Request(url + iconQuery,{cache:'reload'})))
-    await getGame(cache, build, true)
-    await self.skipWaiting()
-  })())
-})
-self.addEventListener('activate', event => event.waitUntil(self.clients.claim()))
-
-async function openGame(request) {
-  const cache = await caches.open(storage)
-  const saved = await cache.match(root.href)
-  try {
-    let version = new URL(request.url).searchParams.get('v')
-    if (!version && saved) return saved
-    if (!version) {
-      const controller = new AbortController()
-      const timer = setTimeout(() => controller.abort(), 2600)
-      try {
-        const response = await fetch(new URL('version.json?t=' + Date.now(), root),
-          {cache:'no-store', signal:controller.signal})
-        if (!response.ok) throw Error('Version unavailable')
-        version = (await response.json()).build
-      } finally {
-        clearTimeout(timer)
-      }
+// Current engine shell + per-room cache. Keep the prior edition's cache
+// independent so an open session on the old home screen can finish.
+const root=new URL('./',self.registration.scope), build='efe38133', assets={"alley/index.html":{"size":27135421,"hash":"3e90891101c75704b38bf867d5550fe56dc5e61141dfe9099d67dcb38ad255da"},"apple-touch-icon.png":{"size":24264,"hash":"0445102799891c42558189afd54229f2892156094d37b9dab9aef6a02f659ca8"},"bindery/index.html":{"size":50729821,"hash":"a2d13fa480b627bc5045303bc91d53e61dbd30bf7114edbdd93934cb05721497"},"engine/alley.pck":{"size":28690808,"hash":"955e5f3bae997cb604bba12e3b5479533134e68283ee767f2106c9f6650a3a21"},"engine/cinema.pck":{"size":10005976,"hash":"39df76d15be9f48d7a3a1d9d27e2060585e00e1756aa6902ec6a4545a52887a2"},"engine/classic.pck":{"size":38523824,"hash":"c44736394abebbd65d2a9d7b1a639628784bd3f3a3968074f83c9c35e4889af8"},"engine/g48.audio.position.worklet.js":{"size":2968,"hash":"9563a71ccf01e408b2ca37f5a0c9945a49f03c24971c3c7b88bc0c8f047a74a9"},"engine/g48.audio.worklet.js":{"size":7298,"hash":"5b476a9c9ce642c0ee4256436d1bc31d9c38f868aca0f9a8e2a57c18d2dec2a3"},"engine/g48.js":{"size":282807,"hash":"c430d0e8fbfdbb756b1809ef7b5bb5a3131325ed100bd23c8ff9f353129bbd16"},"engine/g48.wasm":{"size":32012415,"hash":"ff9a6dd128625680e56144c68144397c3ae8118f7b4af23ade85e5adee4446e0"},"engine/lake.pck":{"size":36409076,"hash":"094f9f62d1e6eaeebf033790376a0aea79f5df47ec78f4fe6db109ace66ade2b"},"engine/main.pck":{"size":8320992,"hash":"ffb6af9eada9808252bed1e4c232a3133cfbc7b93dead7c1ca30ed36f9c1d809"},"engine/street.webp":{"size":480736,"hash":"124004a4821e9c742c00fc488dd81588192b4675fc84122fc2f327d7d214fabd"},"engine/tower.pck":{"size":11345228,"hash":"9d14f13b1d14551c596700d4ebc695bdda33bcec498b88653dca27d96156affb"},"icon-192.png":{"size":27451,"hash":"c0f5312d322c54c52c1019fd64c29a7e66c5cd8c1ae5c30d874a793f417ee8a2"},"icon-512.png":{"size":200849,"hash":"8aa4b1c72fda32c9f7d0fbcdbef0928c194b71bd9f0bc3050353aa535fc5f47d"},"manifest.webmanifest":{"size":415,"hash":"04816ac52f49ba214d8354a384fafe1d6f7be661597ff0b59b612586a98bdb95"},"previous.html":{"size":23593492,"hash":"df0d2704c24048862a80c1f25161f08418547df05a67bfde9c99938b4cc36ed2"},"index.html":{"size":19148,"hash":"67c946adfe5b3b7ee7c59a3ce2c7695535a0dba24862dc0f6ace4da05fae54ff"}}
+const storage='hidden-rooms-godot:'+root.pathname, oldStorage='hidden-rooms-escape:'+root.pathname
+const core=['engine/g48.js','engine/g48.wasm','engine/g48.audio.worklet.js','engine/g48.audio.position.worklet.js','engine/street.webp','engine/main.pck','manifest.webmanifest','apple-touch-icon.png','icon-192.png','icon-512.png']
+const find=n=>assets[n]?.hash.slice(0,12)
+const key=n=>new URL(n+(n==='index.html'?'?v='+build:n==='manifest.webmanifest'||n.endsWith('.png')?'?i=fba9249f6b':'?g='+find(n)),root).href
+const digest=async b=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',b))].map(x=>x.toString(16).padStart(2,'0')).join('')
+async function payload(name,response) {
+  if(!['engine/g48.wasm','engine/main.pck'].includes(name)||!response.body?.getReader)return response.arrayBuffer()
+  const data=new Uint8Array(assets[name].size)
+  const reader=response.body.getReader()
+  let offset=0,stamp=0,tabs=null
+  while(true){
+    const piece=await reader.read()
+    if(piece.done)break
+    if(offset+piece.value.length>data.length){await reader.cancel();throw Error('Large response')}
+    data.set(piece.value,offset)
+    offset+=piece.value.length
+    if(Date.now()-stamp>270||offset===data.length){
+      stamp=Date.now()
+      try{
+        tabs=tabs||await self.clients.matchAll({type:'window',includeUncontrolled:true})
+        for(const target of tabs)if(target.url.startsWith(root.href))target.postMessage({type:'hre:bytes',build,name,size:offset})
+      }catch{}
     }
-    if (!/^[0-9a-f]{8}$/.test(version)) throw Error('Invalid version')
-    if (saved && new URL(saved.url).searchParams.get('v') === version) return saved
-    return await getGame(cache, version)
-  } catch {
-    return saved || fetch(request)
   }
+  if(offset!==data.length)throw Error('Partial response')
+  return data.buffer
 }
-
-self.addEventListener('fetch', event => {
-  const request = event.request
-  if (request.method !== 'GET') return
-  const url = new URL(request.url)
-  if (url.origin !== root.origin) return
-  if (chapterURL(url)) {
-    event.respondWith(caches.open(storage).catch(()=>null).then(cache => chapterResponse(cache,url.href))
-      .catch(() => new Response('Глава недоступна',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}})))
-  } else if (request.mode === 'navigate' &&
-      (url.pathname === root.pathname || url.pathname === root.pathname + 'index.html')) {
-    event.respondWith(openGame(request).catch(()=>fetch(request)))
-  } else if (resources.includes(url.origin + url.pathname) &&
-             (!url.search || /^\?i=[a-f0-9]{10}$/.test(url.search))) {
-    // Pre-03 versions cached the icons without their query string.
-    const path = url.origin + url.pathname
-    event.respondWith(caches.open(storage).then(async cache =>
-      await cache.match(path + (url.search || iconQuery)) || await cache.match(path) || fetch(request)))
+async function checked(name,source,mode='no-store'){
+  const r=await fetch(source,{cache:mode,redirect:'error'})
+  if(!r.ok||r.redirected)throw Error('Unavailable')
+  const b=await payload(name,r)
+  if(b.byteLength!==assets[name].size||await digest(b)!==assets[name].hash)throw Error('Version mismatch')
+  const type=name.endsWith('.wasm')?'application/wasm':name.endsWith('.js')?'application/javascript':name.endsWith('.html')?'text/html; charset=utf-8':r.headers.get('Content-Type')||'application/octet-stream'
+  return new Response(b,{status:200,headers:{'Content-Type':type,'Content-Length':String(b.byteLength)}})
+}
+async function fromCache(name,demand=false){
+  const k=key(name)
+  const cache=await caches.open(storage).catch(()=>null)
+  const found=await cache?.match(k).catch(()=>null)
+  if(found)return found
+  const runtime=name.startsWith('engine/g48.')
+  const url=runtime?new URL(name,root).href:name==='previous.html'?new URL(name+'?g='+find(name),root).href:k
+  const result=await checked(name,url,runtime?'force-cache':'no-store')
+  if(cache){
+    try{await cache.put(k,result.clone())}
+    catch(e){if(demand)throw e}
+  }else if(demand)throw Error('Cache unavailable')
+  return result
+}
+self.addEventListener('install',event=>event.waitUntil((async()=>{
+  for(const name of core)await fromCache(name,true)
+  await fromCache('index.html',true)
+  await self.skipWaiting()
+})()))
+self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()))
+self.addEventListener('message',event=>{
+  if(event.data?.type!=='hre:ready'||event.data.build!==build||!event.source?.url.startsWith(root.href))return
+  event.waitUntil((async()=>{
+    const tabs=await self.clients.matchAll({type:'window',includeUncontrolled:true})
+    if(tabs.some(c=>c.id!==event.source.id&&c.url.startsWith(root.href)))return
+    const cache=await caches.open(storage)
+    const keep=new Set(Object.keys(assets).map(key))
+    const last=new Map()
+    for(const item of await cache.keys()){
+      if(keep.has(item.url)||!item.url.startsWith(root.href))continue
+      const u=new URL(item.url)
+      if(!assets[u.pathname.slice(root.pathname.length)])continue
+      if(last.has(u.pathname))await cache.delete(last.get(u.pathname))
+      last.set(u.pathname,item)
+    }
+  })().catch(()=>{}))
+})
+async function home(request,url){
+  const v=url.searchParams.get('v')
+  if(v&&v!==build&&/^[a-f0-9]{8}$/.test(v)){
+    try{
+      const net=await fetch(request,{cache:'no-store',redirect:'error'})
+      if(net.ok){
+        const doc=await net.clone().text()
+        if(doc.includes('<meta name="game-build" content="'+v+'">')&&doc.includes('</body></html>'))return net
+      }
+    }catch{}
   }
+  return fromCache('index.html')
+}
+async function legacy(name,url){
+  let fallback
+  if(name==='previous.html')return fromCache(name)
+  try{
+    const cache=await caches.open(oldStorage)
+    fallback=await cache.match(url.href)
+    if(fallback)return fallback
+  }catch{}
+  if(url.searchParams.get('chapter')!==find(name))return fetch(url)
+  return fromCache(name)
+}
+self.addEventListener('fetch',event=>{
+  const request=event.request
+  if(request.method!=='GET'||!request.url.startsWith(root.href))return
+  const u=new URL(request.url),name=u.pathname.slice(root.pathname.length)
+  if(request.mode==='navigate'&&(!name||name==='index.html')){
+    event.respondWith(home(request,u).catch(()=>fetch(request)))
+    return
+  }
+  if(!Object.prototype.hasOwnProperty.call(assets,name))return
+  if(name==='previous.html'||name==='bindery/index.html'||name==='alley/index.html'){
+    event.respondWith(legacy(name,u).catch(()=>new Response('Для первого запуска этой версии нужен интернет.',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}})))
+    return
+  }
+  if(name==='index.html')return
+  const g=u.searchParams.get('g')
+  if(g&&g!==find(name)){
+    event.respondWith(caches.open(storage).then(async c=>await c.match(request)||fetch(request)))
+    return
+  }
+  event.respondWith(fromCache(name).catch(()=>fetch(request)))
 })
