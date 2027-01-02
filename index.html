@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Hidden Rooms">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="robots" content="noindex,nofollow">
-<meta name="game-build" content="3e01a21d">
+<meta name="game-build" content="b54d9a4e">
 <link rel="manifest" href="./manifest.webmanifest?i=fba9249f6b">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png?i=fba9249f6b">
 <link rel="icon" href="./icon-192.png?i=fba9249f6b">
@@ -68,11 +68,11 @@ button:active{filter:brightness(.91)}
 <script>
 (() => {
   'use strict'
-  const BUILD='3e01a21d', ROOT=new URL('./',location.href)
-  const packs={"alley":{"size":28690808,"hash":"955e5f3bae997cb604bba12e3b5479533134e68283ee767f2106c9f6650a3a21"},"cinema":{"size":10005976,"hash":"39df76d15be9f48d7a3a1d9d27e2060585e00e1756aa6902ec6a4545a52887a2"},"classic":{"size":38523824,"hash":"c44736394abebbd65d2a9d7b1a639628784bd3f3a3968074f83c9c35e4889af8"},"garden":{"size":13332264,"hash":"6ed0fad137568085d03569083d99df2e1d56b86fe40f1d3509bfe308fe4d4698"},"lake":{"size":36409076,"hash":"094f9f62d1e6eaeebf033790376a0aea79f5df47ec78f4fe6db109ace66ade2b"},"main":{"size":9423088,"hash":"2c47be639032e6609975c81f5ac12437c7e1bb743dc4f68003d568d8df3bdd17"},"tower":{"size":11345228,"hash":"9d14f13b1d14551c596700d4ebc695bdda33bcec498b88653dca27d96156affb"}}, wasmBytes=32012415, profile='hre:godot:profile:1'
+  const BUILD='b54d9a4e', ROOT=new URL('./',location.href)
+  const packs={"alley":{"size":28690808,"hash":"955e5f3bae997cb604bba12e3b5479533134e68283ee767f2106c9f6650a3a21"},"cinema":{"size":10005976,"hash":"39df76d15be9f48d7a3a1d9d27e2060585e00e1756aa6902ec6a4545a52887a2"},"classic":{"size":38523824,"hash":"c44736394abebbd65d2a9d7b1a639628784bd3f3a3968074f83c9c35e4889af8"},"garden":{"size":13332264,"hash":"6ed0fad137568085d03569083d99df2e1d56b86fe40f1d3509bfe308fe4d4698"},"lake":{"size":36409076,"hash":"094f9f62d1e6eaeebf033790376a0aea79f5df47ec78f4fe6db109ace66ade2b"},"main":{"size":9465272,"hash":"927d4d61228dd111a707f5be38f0278075e00fde7c033956103267c4a0ff89fb"},"tower":{"size":16029152,"hash":"267b667a7c3f5109be7693f980171088e066f91ead14fb0a7d937132e666a21e"}}, wasmBytes=32012415, profile='hre:godot:profile:1'
   const $ = id=>document.getElementById(id)
   const canvas=$('game'), worker=navigator.serviceWorker, opening=$('opening')
-  const fallback={"size":23593492,"hash":"9542f41e10f400eaf1d5ced70d06ef3d633355ea7316cd1d163be06966a507b4"}
+  const fallback={"size":23593492,"hash":"4be91ed266d9417f52f33d5064ba37286e63428a8b303dce07d5d6f93d5442b4"}
   const active=new Map(), slots={root:'hiddenrooms-escape-1',alley:'hre:alley:case:v1',lake:'hre:bindery:case:v1'}
   let engine, ready=false, updating=false, release='', failed=false, core=0, runtime=0, lastShown=-1
   let alarm, lastTime=Date.now(), earlier=false
